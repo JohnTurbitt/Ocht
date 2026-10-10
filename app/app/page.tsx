@@ -1,19 +1,19 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AppLaunchSplash } from "@/components/AppLaunchSplash";
 import { AthleteArchetypeCard } from "@/components/AthleteArchetypeCard";
 import { AuthPanel, type AuthMode } from "@/components/AuthPanel";
 import { DemoModal } from "@/components/DemoModal";
 import { DevModeBadge } from "@/components/DevModeBadge";
-import { EventsSheet } from "@/components/EventsSheet";
 import { Hero } from "@/components/Hero";
+import { ResumeStrip } from "@/components/ResumeStrip";
 import { OchtShield } from "@/components/OchtShield";
 import { ArchetypeAchievements } from "@/components/ArchetypeAchievements";
 import { PBTrophyBadge } from "@/components/PBTrophyBadge";
 import { PersonalRecords } from "@/components/PersonalRecords";
-import { ProgressDashboard } from "@/components/ProgressDashboard";
 import { RecordBadge } from "@/components/RecordBadge";
 import {
   readAvatarColor,
@@ -84,6 +84,13 @@ import {
 import { validateReportInput } from "@/lib/validation";
 import type { DistanceUnit } from "@/lib/units";
 import { useReportGeneration } from "@/lib/hooks/useReportGeneration";
+import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
+
+// Progress charts (Recharts) only matter on the Progress tab.
+const ProgressDashboard = dynamic(
+  () => import("@/components/ProgressDashboard").then((mod) => mod.ProgressDashboard),
+  { loading: () => <div className="chart-placeholder" aria-hidden="true" /> },
+);
 
 type ActiveTab = "new" | "history" | "compare" | "records";
 type RecordsFormatTab = "hyrox" | "tryka" | "custom";
@@ -185,7 +192,7 @@ export default function Home() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [showSplash, setShowSplash] = useState(true);
-  const [eventsSheetOpen, setEventsSheetOpen] = useState(false);
+  const openLatestOnLoadRef = useRef(false);
   const [viewingSavedReport, setViewingSavedReport] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
   const activeStationDefinitions =
@@ -861,7 +868,24 @@ export default function Home() {
       setActiveTab(tabParam);
       window.history.replaceState({}, "", window.location.pathname);
     }
+
+    // /app?open=latest (e.g. "View archetype" after a live race) opens the
+    // newest saved report once the saved list has loaded.
+    if (params.get("open") === "latest") {
+      openLatestOnLoadRef.current = true;
+      window.history.replaceState({}, "", window.location.pathname);
+    }
   }, []);
+
+  useEffect(() => {
+    if (openLatestOnLoadRef.current && savedReports[0]) {
+      openLatestOnLoadRef.current = false;
+      loadReport(savedReports[0]);
+    }
+    // loadReport is a plain function re-created each render; this only needs
+    // to react to the saved list arriving.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedReports]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1121,7 +1145,8 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!toast) {
+    // Errors stay until dismissed or replaced; only confirmations auto-clear.
+    if (!toast || toast.tone === "error") {
       return;
     }
 
@@ -1146,21 +1171,6 @@ export default function Home() {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [demoOpen]);
 
-  useEffect(() => {
-    if (!eventsSheetOpen) {
-      return;
-    }
-
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setEventsSheetOpen(false);
-      }
-    }
-
-    window.addEventListener("keydown", closeOnEscape);
-
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [eventsSheetOpen]);
 
   return (
     <main>
@@ -1200,20 +1210,23 @@ export default function Home() {
       </header>
 
       {activeTab === "new" ? (
-        <Hero
-          showBeginnerGuide={!beginnerGuideDismissed}
-          showHints={showHints}
-          onAnalyse={handleCreateOnboardingReport}
-          onLoadSample={() =>
-            applyReportPreset(sampleReportPreset)
-          }
-          onShowDemo={() => {
-            setDemoOpen(true);
-            trackEvent("beginner_demo_opened");
-          }}
-          onDismissGuide={() => dismissBeginnerGuide()}
-          onShowHintsChange={setShowHints}
-        />
+        isExperiencedUser && savedReports[0] ? (
+          <ResumeStrip
+            report={savedReports[0]}
+            showHints={showHints}
+            onOpenReport={() => loadReport(savedReports[0])}
+            onShowHintsChange={setShowHints}
+          />
+        ) : (
+          <Hero
+            showHints={showHints}
+            onAnalyse={handleCreateOnboardingReport}
+            onLoadSample={() =>
+              applyReportPreset(sampleReportPreset)
+            }
+            onShowHintsChange={setShowHints}
+          />
+        )
       ) : null}
 
       {user && !onboardingDismissed ? (
@@ -1232,6 +1245,7 @@ export default function Home() {
         <nav className="tab-bar" aria-label="Report navigation">
           <button
             className={activeTab === "new" ? "tab-bar__tab is-active" : "tab-bar__tab"}
+            aria-current={activeTab === "new" ? "page" : undefined}
             type="button"
             onClick={() => selectTab("new")}
           >
@@ -1253,6 +1267,7 @@ export default function Home() {
             className={
               activeTab === "history" ? "tab-bar__tab is-active" : "tab-bar__tab"
             }
+            aria-current={activeTab === "history" ? "page" : undefined}
             type="button"
             onClick={() => {
               selectTab("history");
@@ -1276,7 +1291,9 @@ export default function Home() {
               <path d="M3 9h18M9 21V9" />
             </svg>
             <span className="tab-bar__label">Progress</span>
-            {savedReports.length > 0 ? <span>{savedReports.length}</span> : null}
+            {savedReports.length > 0 ? (
+              <span aria-label={`${savedReports.length} saved reports`}>{savedReports.length}</span>
+            ) : null}
           </button>
           <Link
             href="/app/live"
@@ -1296,6 +1313,7 @@ export default function Home() {
             className={
               activeTab === "compare" ? "tab-bar__tab is-active" : "tab-bar__tab"
             }
+            aria-current={activeTab === "compare" ? "page" : undefined}
             type="button"
             onClick={() => {
               selectTab("compare");
@@ -1323,6 +1341,7 @@ export default function Home() {
             className={
               activeTab === "records" ? "tab-bar__tab is-active" : "tab-bar__tab"
             }
+            aria-current={activeTab === "records" ? "page" : undefined}
             type="button"
             onClick={() => {
               selectTab("records");
@@ -1462,15 +1481,6 @@ export default function Home() {
                     Add a target, run splits and station times to unlock the math
                     engine, race flow, archetype, roxzone, readiness and leaks.
                   </p>
-                  <button
-                    className="btn btn--primary btn--cut"
-                    type="button"
-                    onClick={() =>
-                      applyReportPreset(sampleReportPreset)
-                    }
-                  >
-                    Load sample race
-                  </button>
                 </div>
               )}
             </div>
@@ -1638,9 +1648,6 @@ export default function Home() {
           }}
         />
       ) : null}
-      {eventsSheetOpen ? (
-        <EventsSheet onClose={() => setEventsSheetOpen(false)} />
-      ) : null}
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
       {demoOpen ? (
@@ -1662,14 +1669,7 @@ export default function Home() {
           selectedPbReport.officialFinishTime ?? "",
         );
         return (
-          <div
-            className="pb-archetype-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Athlete archetype"
-            onClick={(e) => { if (e.target === e.currentTarget) setSelectedPbReport(null); }}
-          >
-            <div className="pb-archetype-modal__panel">
+          <PbArchetypeModal onClose={() => setSelectedPbReport(null)}>
               <div className="pb-archetype-modal__header">
                 <p className="pb-archetype-modal__date">
                   {new Date(selectedPbReport.createdAt).toLocaleDateString(undefined, {
@@ -1686,10 +1686,35 @@ export default function Home() {
                 </button>
               </div>
               <AthleteArchetypeCard analysis={analysis} />
-            </div>
-          </div>
+          </PbArchetypeModal>
         );
       })()}
     </main>
+  );
+}
+
+// Keyboard-safe shell for the PB archetype modal: focus moves in on open,
+// stays trapped while open, Escape closes, and focus returns to the PB row.
+function PbArchetypeModal({
+  onClose,
+  children,
+}: {
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, onClose);
+
+  return (
+    <div
+      ref={dialogRef}
+      className="pb-archetype-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Athlete archetype"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="pb-archetype-modal__panel">{children}</div>
+    </div>
   );
 }

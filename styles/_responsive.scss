@@ -195,14 +195,6 @@
     display: grid;
   }
 
-  .intro-guide__actions {
-    display: grid;
-  }
-
-  .intro-guide__actions button {
-    width: 100%;
-  }
-
   .demo-modal__actions button {
     width: 100%;
   }
@@ -499,7 +491,7 @@
   .race-flow__header {
     grid-template-columns: 68px minmax(0, 1fr);
     padding: 0 48px 0 8px;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
   }
 
   .race-flow-svg__time {
@@ -580,5 +572,52 @@
 
   .legal-page {
     padding-top: 36px;
+  }
+}
+
+// Touch screens: every control a thumb can hit gets a 44px target. Keyed on
+// pointer type rather than width so touch laptops and tablets get it too,
+// while mouse users keep the denser desktop sizing.
+@media (pointer: coarse) {
+  .modal-close,
+  .auth-panel__close {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .preset-actions button,
+  .field-action,
+  .training-context-input__header button,
+  .field .station-name-input,
+  .account-settings__switch button,
+  .avatar-icon,
+  .settings-pb__view,
+  .settings-menu__switch button,
+  .progress-trend__toggle button {
+    min-height: 44px;
+  }
+
+  .intro-trust a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  // The swatch stays a 22px dot; an invisible ring widens what a thumb can
+  // hit, and the wider gap keeps neighbouring rings from overlapping.
+  .avatar-swatches {
+    gap: 22px;
+  }
+
+  .avatar-swatch {
+    position: relative;
+  }
+
+  .avatar-swatch::after {
+    content: "";
+    position: absolute;
+    inset: -11px;
   }
 }

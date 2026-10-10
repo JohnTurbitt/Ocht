@@ -1,22 +1,16 @@
 import { OchtShield } from "./OchtShield";
 
 type HeroProps = {
-  showBeginnerGuide: boolean;
   showHints: boolean;
   onAnalyse: () => void;
   onLoadSample: () => void;
-  onShowDemo: () => void;
-  onDismissGuide: () => void;
   onShowHintsChange: (checked: boolean) => void;
 };
 
 export function Hero({
-  showBeginnerGuide,
   showHints,
   onAnalyse,
   onLoadSample,
-  onShowDemo,
-  onDismissGuide,
   onShowHintsChange,
 }: HeroProps) {
   return (
@@ -50,33 +44,6 @@ export function Hero({
           <li>Coach-friendly exports</li>
           <li>Free core report</li>
         </ul>
-        {showBeginnerGuide ? (
-          <div className="intro-guide" aria-label="How Ocht helps">
-            <div>
-              <strong>New to hybrid racing?</strong>
-              <span>
-                Use Load sample race first, then replace the example times with
-                your own run and station splits.
-              </span>
-            </div>
-            <div className="intro-guide__actions">
-              <button
-                className="btn btn--secondary btn--sm"
-                type="button"
-                onClick={onShowDemo}
-              >
-                Show quick demo
-              </button>
-              <button
-                className="btn btn--ghost btn--sm"
-                type="button"
-                onClick={onDismissGuide}
-              >
-                Do not show again
-              </button>
-            </div>
-          </div>
-        ) : null}
         <label className="hint-toggle">
           <input
             checked={showHints}

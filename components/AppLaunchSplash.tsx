@@ -13,6 +13,7 @@ type AppLaunchSplashProps = {
 // even when the session resolves instantly.
 const MIN_VISIBLE_MS = 1400;
 const EXIT_MS = 450;
+const SEEN_KEY = "ocht.splashSeen";
 
 export function AppLaunchSplash({ ready, onDone, score, tierLabel }: AppLaunchSplashProps) {
   const [minElapsed, setMinElapsed] = useState(false);
@@ -23,6 +24,21 @@ export function AppLaunchSplash({ ready, onDone, score, tierLabel }: AppLaunchSp
   onDoneRef.current = onDone;
 
   useEffect(() => {
+    // The deliberate minimum is for the first launch in a session; later
+    // visits (tab switches, returning from /app/live) leave as soon as ready.
+    let seen = false;
+    try {
+      seen = window.sessionStorage.getItem(SEEN_KEY) === "1";
+      window.sessionStorage.setItem(SEEN_KEY, "1");
+    } catch {
+      // Storage blocked (private mode): fall back to the full launch timing.
+    }
+
+    if (seen) {
+      setMinElapsed(true);
+      return;
+    }
+
     const timer = window.setTimeout(() => setMinElapsed(true), MIN_VISIBLE_MS);
     return () => window.clearTimeout(timer);
   }, []);

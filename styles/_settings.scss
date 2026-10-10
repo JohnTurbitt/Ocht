@@ -417,7 +417,7 @@
 
 /* ── Danger zone ── */
 .settings-danger-card {
-  border: 1px solid color-mix(in srgb, #ef4444 40%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--red) 40%, var(--line));
   border-radius: 12px;
   background: var(--panel);
   overflow: hidden;
@@ -425,8 +425,8 @@
 
 .settings-danger-card__head {
   padding: 12px 20px;
-  border-bottom: 1px solid color-mix(in srgb, #ef4444 25%, var(--line));
-  background: color-mix(in srgb, #ef4444 6%, var(--panel));
+  border-bottom: 1px solid color-mix(in srgb, var(--red) 25%, var(--line));
+  background: color-mix(in srgb, var(--red) 6%, var(--panel));
 
   h3 {
     margin: 0;
@@ -434,7 +434,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    color: #ef4444;
+    color: var(--red);
   }
 }
 
@@ -479,10 +479,10 @@
   gap: 8px;
   height: 40px;
   padding: 0 18px;
-  border: 1px solid #ef4444;
+  border: 1px solid var(--red);
   border-radius: 8px;
   background: none;
-  color: #ef4444;
+  color: var(--red);
   font-size: 0.86rem;
   font-weight: 700;
   cursor: pointer;
@@ -491,7 +491,7 @@
   min-height: 40px;
 
   &:hover {
-    background: color-mix(in srgb, #ef4444 10%, transparent);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
   }
 
   &:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -504,9 +504,9 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, #f59e0b 40%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--flow-steady) 40%, var(--line));
   border-radius: 8px;
-  background: color-mix(in srgb, #f59e0b 8%, var(--panel));
+  background: color-mix(in srgb, var(--flow-steady) 8%, var(--panel));
 
   p {
     margin: 0;
@@ -568,8 +568,8 @@
   }
 
   &--unverified {
-    background: color-mix(in srgb, #f59e0b 15%, transparent);
-    color: #f59e0b;
+    background: color-mix(in srgb, var(--flow-steady) 15%, transparent);
+    color: var(--flow-steady);
   }
 }
 

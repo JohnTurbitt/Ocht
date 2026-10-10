@@ -151,6 +151,10 @@ export function SplitForm({
     runs.some((value) => value.trim()) ||
     Object.values(stationSplits).some((value) => value?.trim());
 
+  const hasTrainingContext = Object.values(trainingContext).some(
+    (value) => typeof value === "string" && value.trim() !== "" && value !== "stable",
+  );
+
   return (
     <form className="split-form" onSubmit={onSubmit}>
       <div className="form-heading">
@@ -314,9 +318,10 @@ export function SplitForm({
             inputMode="numeric"
             placeholder="1:25:00"
             aria-invalid={Boolean(fieldErrors.targetTime)}
+            aria-describedby={fieldErrors.targetTime ? "split-err-target" : undefined}
           />
           {fieldErrors.targetTime ? (
-            <small className="field-error">{fieldErrors.targetTime}</small>
+            <small className="field-error" id="split-err-target">{fieldErrors.targetTime}</small>
           ) : null}
         </label>
       </div>
@@ -357,8 +362,254 @@ export function SplitForm({
         </label>
       </div>
 
-      <div className="training-context-input">
-        <div className="training-context-input__header">
+      {isCustom ? (
+        <>
+          <div className="split-group">
+            <h3>Run splits</h3>
+            <div className="split-grid">
+              {runs.map((split, index) => (
+                <label className="field" key={`run-${index + 1}`}>
+                  <span>Run {index + 1}</span>
+                  <input
+                    className={
+                      fieldErrors[`run-${index}`] ? "is-invalid" : undefined
+                    }
+                    value={split}
+                    onChange={(event) => onRunChange(index, maskTimeInput(event.target.value))}
+                    onBlur={(event) =>
+                      onRunChange(index, normalizeTimeInput(event.target.value))
+                    }
+                    inputMode="numeric"
+                    placeholder="mm:ss"
+                    aria-invalid={Boolean(fieldErrors[`run-${index}`])}
+                    aria-describedby={
+                      fieldErrors[`run-${index}`] ? `split-err-run-${index}` : undefined
+                    }
+                  />
+                  {fieldErrors[`run-${index}`] ? (
+                    <small className="field-error" id={`split-err-run-${index}`}>
+                      {fieldErrors[`run-${index}`]}
+                    </small>
+                  ) : null}
+                  {runs.length > 1 ? (
+                    <button
+                      className="field-action"
+                      type="button"
+                      onClick={() => onRemoveRun(index)}
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="split-group">
+            <h3>Stations</h3>
+            <div className="split-grid">
+              {stationDefinitions.map((station) => (
+                <label className="field" key={station.key}>
+                  <input
+                    className={
+                      fieldErrors[`station-${station.key}-label`]
+                        ? "station-name-input is-invalid"
+                        : "station-name-input"
+                    }
+                    value={station.label}
+                    onChange={(event) =>
+                      onCustomStationLabelChange(station.key, event.target.value)
+                    }
+                    aria-label="Station name"
+                    aria-invalid={Boolean(
+                      fieldErrors[`station-${station.key}-label`],
+                    )}
+                    aria-describedby={
+                      fieldErrors[`station-${station.key}-label`]
+                        ? `split-err-station-${station.key}-label`
+                        : undefined
+                    }
+                  />
+                  {fieldErrors[`station-${station.key}-label`] ? (
+                    <small
+                      className="field-error"
+                      id={`split-err-station-${station.key}-label`}
+                    >
+                      {fieldErrors[`station-${station.key}-label`]}
+                    </small>
+                  ) : null}
+                  <input
+                    className={
+                      fieldErrors[`station-${station.key}`]
+                        ? "is-invalid"
+                        : undefined
+                    }
+                    value={stationSplits[station.key]}
+                    onChange={(event) =>
+                      onStationChange(station.key, maskTimeInput(event.target.value))
+                    }
+                    onBlur={(event) =>
+                      onStationChange(
+                        station.key,
+                        normalizeTimeInput(event.target.value),
+                      )
+                    }
+                    inputMode="numeric"
+                    placeholder="mm:ss"
+                    aria-invalid={Boolean(fieldErrors[`station-${station.key}`])}
+                    aria-describedby={
+                      fieldErrors[`station-${station.key}`]
+                        ? `split-err-station-${station.key}`
+                        : undefined
+                    }
+                  />
+                  {fieldErrors[`station-${station.key}`] ? (
+                    <small className="field-error" id={`split-err-station-${station.key}`}>
+                      {fieldErrors[`station-${station.key}`]}
+                    </small>
+                  ) : null}
+                  {stationDefinitions.length > 1 ? (
+                    <button
+                      className="field-action"
+                      type="button"
+                      onClick={() => onRemoveCustomStation(station.key)}
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </label>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="split-group rounds">
+          <div className="rounds__head">
+            <h3>{stationDefinitions.length} rounds: run + station</h3>
+            <div className="rounds__progress">
+              <div className="rounds__dots" aria-hidden="true">
+                {stationDefinitions.map((station, index) => {
+                  const runValue = (runs[index] ?? "").trim();
+                  const stationValue = (stationSplits[station.key] ?? "").trim();
+                  const state =
+                    runValue && stationValue
+                      ? "is-done"
+                      : runValue || stationValue
+                        ? "is-partial"
+                        : "";
+                  return (
+                    <span
+                      className={`rounds__dot ${state}`}
+                      key={`dot-${station.key}`}
+                    />
+                  );
+                })}
+              </div>
+              <span className="rounds__count">
+                {roundFilledCount} of {stationDefinitions.length} entered
+              </span>
+            </div>
+          </div>
+
+          <div className="rounds__list">
+            {stationDefinitions.map((station, index) => {
+              const runValue = runs[index] ?? "";
+              const stationValue = stationSplits[station.key] ?? "";
+              const filled = Boolean(runValue.trim()) && Boolean(stationValue.trim());
+              const runError = fieldErrors[`run-${index}`];
+              const stationError = fieldErrors[`station-${station.key}`];
+
+              return (
+                <details
+                  className={filled ? "round round--filled" : "round"}
+                  key={station.key}
+                  open={isRoundOpen(index)}
+                  onToggle={(event) =>
+                    setRoundOpen(index, event.currentTarget.open)
+                  }
+                >
+                  <summary className="round__summary">
+                    <span className="round__num">{index + 1}</span>
+                    <span className="round__meta">
+                      <span className="round__name">{station.label}</span>
+                      <span className="round__times">
+                        Run{" "}
+                        <em className={runValue.trim() ? "is-set" : undefined}>
+                          {runValue.trim() || "—"}
+                        </em>{" "}
+                        · Station{" "}
+                        <em className={stationValue.trim() ? "is-set" : undefined}>
+                          {stationValue.trim() || "—"}
+                        </em>
+                      </span>
+                    </span>
+                    <span className="round__state">{filled ? "Set" : "Enter"}</span>
+                  </summary>
+                  <div className="round__body">
+                    <label className="field">
+                      <span>Run {index + 1} (mm:ss)</span>
+                      <input
+                        className={runError ? "is-invalid" : undefined}
+                        value={runValue}
+                        onChange={(event) =>
+                          onRunChange(index, maskTimeInput(event.target.value))
+                        }
+                        onBlur={(event) =>
+                          onRunChange(index, normalizeTimeInput(event.target.value))
+                        }
+                        inputMode="numeric"
+                        placeholder="mm:ss"
+                        aria-invalid={Boolean(runError)}
+                        aria-describedby={runError ? `round-err-run-${index}` : undefined}
+                      />
+                      {runError ? (
+                        <small className="field-error" id={`round-err-run-${index}`}>
+                          {runError}
+                        </small>
+                      ) : null}
+                    </label>
+                    <label className="field">
+                      <span>{station.label}</span>
+                      <input
+                        className={stationError ? "is-invalid" : undefined}
+                        value={stationValue}
+                        onChange={(event) =>
+                          onStationChange(station.key, maskTimeInput(event.target.value))
+                        }
+                        onBlur={(event) =>
+                          onStationChange(
+                            station.key,
+                            normalizeTimeInput(event.target.value),
+                          )
+                        }
+                        inputMode="numeric"
+                        placeholder="mm:ss"
+                        aria-invalid={Boolean(stationError)}
+                        aria-describedby={
+                          stationError ? `round-err-station-${station.key}` : undefined
+                        }
+                      />
+                      {stationError ? (
+                        <small className="field-error" id={`round-err-station-${station.key}`}>
+                          {stationError}
+                        </small>
+                      ) : null}
+                    </label>
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Optional and secondary to the splits, so it sits after them and
+          stays folded until the athlete has something in it. */}
+      <details
+        className="training-context-input"
+        open={hasTrainingContext || stravaConnected}
+      >
+        <summary className="training-context-input__header">
           <div>
             <h3>Training context</h3>
             <p>
@@ -371,7 +622,7 @@ export function SplitForm({
               Synced from Strava
             </span>
           )}
-        </div>
+        </summary>
         <div className="training-context-grid">
           <label className="field">
             <span>Runs / week</span>
@@ -479,224 +730,7 @@ export function SplitForm({
             </select>
           </label>
         </div>
-      </div>
-
-      {isCustom ? (
-        <>
-          <div className="split-group">
-            <h3>Run splits</h3>
-            <div className="split-grid">
-              {runs.map((split, index) => (
-                <label className="field" key={`run-${index + 1}`}>
-                  <span>Run {index + 1}</span>
-                  <input
-                    className={
-                      fieldErrors[`run-${index}`] ? "is-invalid" : undefined
-                    }
-                    value={split}
-                    onChange={(event) => onRunChange(index, maskTimeInput(event.target.value))}
-                    onBlur={(event) =>
-                      onRunChange(index, normalizeTimeInput(event.target.value))
-                    }
-                    inputMode="numeric"
-                    placeholder="mm:ss"
-                    aria-invalid={Boolean(fieldErrors[`run-${index}`])}
-                  />
-                  {fieldErrors[`run-${index}`] ? (
-                    <small className="field-error">
-                      {fieldErrors[`run-${index}`]}
-                    </small>
-                  ) : null}
-                  {runs.length > 1 ? (
-                    <button
-                      className="field-action"
-                      type="button"
-                      onClick={() => onRemoveRun(index)}
-                    >
-                      Remove
-                    </button>
-                  ) : null}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="split-group">
-            <h3>Stations</h3>
-            <div className="split-grid">
-              {stationDefinitions.map((station) => (
-                <label className="field" key={station.key}>
-                  <input
-                    className={
-                      fieldErrors[`station-${station.key}-label`]
-                        ? "station-name-input is-invalid"
-                        : "station-name-input"
-                    }
-                    value={station.label}
-                    onChange={(event) =>
-                      onCustomStationLabelChange(station.key, event.target.value)
-                    }
-                    aria-label="Station name"
-                    aria-invalid={Boolean(
-                      fieldErrors[`station-${station.key}-label`],
-                    )}
-                  />
-                  {fieldErrors[`station-${station.key}-label`] ? (
-                    <small className="field-error">
-                      {fieldErrors[`station-${station.key}-label`]}
-                    </small>
-                  ) : null}
-                  <input
-                    className={
-                      fieldErrors[`station-${station.key}`]
-                        ? "is-invalid"
-                        : undefined
-                    }
-                    value={stationSplits[station.key]}
-                    onChange={(event) =>
-                      onStationChange(station.key, maskTimeInput(event.target.value))
-                    }
-                    onBlur={(event) =>
-                      onStationChange(
-                        station.key,
-                        normalizeTimeInput(event.target.value),
-                      )
-                    }
-                    inputMode="numeric"
-                    placeholder="mm:ss"
-                    aria-invalid={Boolean(fieldErrors[`station-${station.key}`])}
-                  />
-                  {fieldErrors[`station-${station.key}`] ? (
-                    <small className="field-error">
-                      {fieldErrors[`station-${station.key}`]}
-                    </small>
-                  ) : null}
-                  {stationDefinitions.length > 1 ? (
-                    <button
-                      className="field-action"
-                      type="button"
-                      onClick={() => onRemoveCustomStation(station.key)}
-                    >
-                      Remove
-                    </button>
-                  ) : null}
-                </label>
-              ))}
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="split-group rounds">
-          <div className="rounds__head">
-            <h3>{stationDefinitions.length} rounds: run + station</h3>
-            <div className="rounds__progress">
-              <div className="rounds__dots" aria-hidden="true">
-                {stationDefinitions.map((station, index) => {
-                  const runValue = (runs[index] ?? "").trim();
-                  const stationValue = (stationSplits[station.key] ?? "").trim();
-                  const state =
-                    runValue && stationValue
-                      ? "is-done"
-                      : runValue || stationValue
-                        ? "is-partial"
-                        : "";
-                  return (
-                    <span
-                      className={`rounds__dot ${state}`}
-                      key={`dot-${station.key}`}
-                    />
-                  );
-                })}
-              </div>
-              <span className="rounds__count">
-                {roundFilledCount} of {stationDefinitions.length} entered
-              </span>
-            </div>
-          </div>
-
-          <div className="rounds__list">
-            {stationDefinitions.map((station, index) => {
-              const runValue = runs[index] ?? "";
-              const stationValue = stationSplits[station.key] ?? "";
-              const filled = Boolean(runValue.trim()) && Boolean(stationValue.trim());
-              const runError = fieldErrors[`run-${index}`];
-              const stationError = fieldErrors[`station-${station.key}`];
-
-              return (
-                <details
-                  className={filled ? "round round--filled" : "round"}
-                  key={station.key}
-                  open={isRoundOpen(index)}
-                  onToggle={(event) =>
-                    setRoundOpen(index, event.currentTarget.open)
-                  }
-                >
-                  <summary className="round__summary">
-                    <span className="round__num">{index + 1}</span>
-                    <span className="round__meta">
-                      <span className="round__name">{station.label}</span>
-                      <span className="round__times">
-                        Run{" "}
-                        <em className={runValue.trim() ? "is-set" : undefined}>
-                          {runValue.trim() || "—"}
-                        </em>{" "}
-                        · Station{" "}
-                        <em className={stationValue.trim() ? "is-set" : undefined}>
-                          {stationValue.trim() || "—"}
-                        </em>
-                      </span>
-                    </span>
-                    <span className="round__state">{filled ? "Set" : "Enter"}</span>
-                  </summary>
-                  <div className="round__body">
-                    <label className="field">
-                      <span>Run {index + 1} (mm:ss)</span>
-                      <input
-                        className={runError ? "is-invalid" : undefined}
-                        value={runValue}
-                        onChange={(event) =>
-                          onRunChange(index, maskTimeInput(event.target.value))
-                        }
-                        onBlur={(event) =>
-                          onRunChange(index, normalizeTimeInput(event.target.value))
-                        }
-                        inputMode="numeric"
-                        placeholder="mm:ss"
-                        aria-invalid={Boolean(runError)}
-                      />
-                      {runError ? (
-                        <small className="field-error">{runError}</small>
-                      ) : null}
-                    </label>
-                    <label className="field">
-                      <span>{station.label}</span>
-                      <input
-                        className={stationError ? "is-invalid" : undefined}
-                        value={stationValue}
-                        onChange={(event) =>
-                          onStationChange(station.key, maskTimeInput(event.target.value))
-                        }
-                        onBlur={(event) =>
-                          onStationChange(
-                            station.key,
-                            normalizeTimeInput(event.target.value),
-                          )
-                        }
-                        inputMode="numeric"
-                        placeholder="mm:ss"
-                        aria-invalid={Boolean(stationError)}
-                      />
-                      {stationError ? (
-                        <small className="field-error">{stationError}</small>
-                      ) : null}
-                    </label>
-                  </div>
-                </details>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      </details>
 
       <button
         className="btn btn--primary btn--cut btn--block btn--lg"

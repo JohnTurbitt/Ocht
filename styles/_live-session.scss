@@ -30,8 +30,9 @@ $live-action-text: #10130f;
 }
 
 .live-page__exit {
-  width: 34px;
-  height: 34px;
+  flex: none;
+  width: 44px;
+  height: 44px;
   min-height: 0;
   margin: 0;
   border: none;
@@ -46,14 +47,40 @@ $live-action-text: #10130f;
 }
 
 .live-page__topbar-label {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   color: $live-muted;
 }
 
 .live-page__topbar-spacer {
-  width: 34px;
+  flex: none;
+  width: 44px;
+}
+
+// "End" lives up top, away from the thumb zone around the lap button, and
+// still goes through the stop confirm.
+.live-page__stop {
+  flex: none;
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid rgba(217, 122, 108, 0.35);
+  border-radius: 22px;
+  background: transparent;
+  color: #d97a6c;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
 }
 
 // ── Setup screen ──
@@ -70,8 +97,8 @@ $live-action-text: #10130f;
 
 .live-session-setup__eyebrow {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: $live-lime;
   margin: 8px 0 10px;
@@ -94,7 +121,7 @@ $live-action-text: #10130f;
 }
 
 .live-session-setup__field-label {
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: $live-muted;
@@ -171,8 +198,8 @@ $live-action-text: #10130f;
 
 .live-session-tracker__segment-name {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: $live-muted;
   margin: 0 0 6px;
@@ -199,11 +226,23 @@ $live-action-text: #10130f;
 
 .live-session-tracker__timer-label {
   font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.14em;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #5c6655;
-  margin: 0 0 30px;
+  color: $live-muted;
+  margin: 0 0 10px;
+}
+
+// Lap / undo confirmation. Holds its line height while empty so the bottom
+// controls never shift under the athlete's thumb when a message appears.
+.live-session-tracker__status {
+  min-height: 1.4em;
+  margin: 0 0 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: $live-muted;
+  text-align: center;
 }
 
 .live-session-tracker__bottom {
@@ -215,13 +254,14 @@ $live-action-text: #10130f;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   width: 100%;
-  min-height: 0;
+  min-height: 44px;
   margin: 0 0 14px;
   border: none;
   background: transparent;
-  color: #5c6655;
+  color: $live-muted;
 }
 
 .live-session-tracker__drawer-handle:disabled {
@@ -230,8 +270,8 @@ $live-action-text: #10130f;
 
 .live-session-tracker__drawer-handle span:last-child {
   font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -250,9 +290,12 @@ $live-action-text: #10130f;
   border: none;
   box-shadow: 0 0 0 8px rgba(200, 255, 46, 0.06);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin: 0 0 14px;
+  gap: 4px;
+  margin: 0 0 20px;
+  touch-action: manipulation;
 }
 
 .live-session-tracker__tap:disabled {
@@ -260,21 +303,41 @@ $live-action-text: #10130f;
 }
 
 .live-session-tracker__tap-label {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
   color: $live-action-text;
-  opacity: 0.75;
+}
+
+.live-session-tracker__tap-next {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: $live-action-text;
+  opacity: 0.7;
+}
+
+// Whole-race context under the segment timer: total elapsed beside the
+// athlete's own target, in the same mono numerals as the main clock.
+.live-session-tracker__race-clock {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 0 0 4px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: $live-muted;
 }
 
 .live-session-tracker__undo {
   display: block;
   width: 100%;
-  min-height: 0;
+  min-height: 48px;
   margin: 0;
-  padding: 6px 0;
-  border: none;
+  padding: 0;
+  border: 1px solid $live-line;
+  border-radius: 14px;
   background: transparent;
   color: $live-muted;
   font-family: var(--font-mono);
@@ -286,20 +349,6 @@ $live-action-text: #10130f;
   opacity: 0.4;
 }
 
-.live-session-tracker__stop {
-  display: block;
-  width: 100%;
-  min-height: 0;
-  margin: 6px 0 0;
-  padding: 6px 0;
-  border: none;
-  background: transparent;
-  color: #d97a6c;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
-  text-align: center;
-}
 
 .live-session-tracker__finish-time {
   flex: 1;
@@ -366,15 +415,15 @@ $live-action-text: #10130f;
   background: transparent;
   color: $live-muted;
   font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .live-session-tracker__drawer-title {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: $live-muted;
   margin: 0 0 12px;

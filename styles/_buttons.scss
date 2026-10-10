@@ -11,9 +11,12 @@ button {
     transform 0.12s ease;
 }
 
+// Solid ring so keyboard focus clears 3:1 against every surface (the soft
+// --focus glow alone measured ~1.6:1 on dark fields).
 button:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus);
 }
 
 // ── Explicit button system ──────────────────────────────────────────

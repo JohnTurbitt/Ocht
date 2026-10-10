@@ -249,6 +249,11 @@ function FlowBarShape({
       tabIndex={0}
       aria-label={`${segment.label}: ${formatTime(segment.actualSeconds)}`}
       onPointerDown={(event) => {
+        // Mouse selects on press; touch waits for the tap's click so a
+        // scroll that starts on the chart doesn't select a segment.
+        if (event.pointerType !== "mouse") {
+          return;
+        }
         event.preventDefault();
         selectSegment();
       }}

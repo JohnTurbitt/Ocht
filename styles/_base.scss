@@ -1,4 +1,11 @@
 :root {
+  // Mobile tab bar geometry: 1px border + 6px pad + 54px row + 6px pad, and
+  // the Record badge (23px) + its 6px ring above the bar. Safe-area is added
+  // where these are used. Layers that live above the bar clear both.
+  --tabbar-h: 67px;
+  --tabbar-raise: 29px;
+  --leading-body: 1.5;
+  --measure: 68ch;
   /* Light theme — sage neutrals that stay in the lime brand family (so the
      surfaces harmonise with the green CTA instead of clashing like grey),
      with more depth, defined borders, teal accents, and a punchy lime CTA. */
@@ -150,7 +157,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
@@ -250,4 +258,15 @@ li {
   gap: 12px;
   margin-top: 8px;
   flex-wrap: wrap;
+}
+
+// Browser surfaces carry the palette too: selection and caret in the accent.
+::selection {
+  background: color-mix(in srgb, var(--lime) 30%, transparent);
+  color: var(--ink);
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
 }

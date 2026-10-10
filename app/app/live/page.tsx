@@ -171,11 +171,11 @@ export default function LiveSessionPage() {
           }}
           onViewArchetype={() => {
             setShowResultsReveal(false);
-            router.push("/app?tab=new");
+            router.push("/app?open=latest");
           }}
         />
       ) : null}
-      {toast ? <Toast toast={toast} onDismiss={() => setToast(null)} /> : null}
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
 
       {resumePrompt ? (
         <LiveConfirmModal

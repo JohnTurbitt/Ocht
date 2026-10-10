@@ -2,16 +2,17 @@
   position: fixed;
   left: 50%;
   bottom: 22px;
-  z-index: 120;
+  // Above modals (200-500) so errors raised inside them are visible; below
+  // the report overlay and launch splash.
+  z-index: 600;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 12px;
   width: min(440px, calc(100vw - 28px));
   border: 1px solid var(--line);
-  border-left: 4px solid var(--teal);
   border-radius: 12px;
-  padding: 14px 14px 14px 16px;
+  padding: 14px;
   background: var(--panel);
   color: var(--ink);
   box-shadow: var(--shadow-md);
@@ -31,11 +32,11 @@
 }
 
 .toast--success {
-  border-left-color: var(--mid-green);
+  border-color: color-mix(in srgb, var(--mid-green) 45%, var(--line));
 }
 
 .toast--error {
-  border-left-color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 55%, var(--line));
 }
 
 .toast__icon {
@@ -82,17 +83,25 @@
 }
 
 .toast__close {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  min-height: 30px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: -7px -7px -7px 0;
   font-size: 1.25rem;
 }
 
 @media (max-width: 640px) {
-  .toast {
-    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  body:has(.tab-bar) .toast {
+    bottom: calc(var(--tabbar-h) + var(--tabbar-raise) + 12px + env(safe-area-inset-bottom, 0px));
   }
+}
+
+// The live tracker's bottom edge is the lap controls, so its toasts drop in
+// from the top instead of covering them.
+body:has(.live-page) .toast {
+  top: max(16px, env(safe-area-inset-top, 0px));
+  bottom: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

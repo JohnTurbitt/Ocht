@@ -4,6 +4,9 @@
 // Used by LiveSessionTracker (stop session) and app/app/live/page.tsx
 // (resume an unfinished session).
 
+import { useRef } from "react";
+import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
+
 type LiveConfirmModalProps = {
   title: string;
   body: string;
@@ -21,10 +24,15 @@ export function LiveConfirmModal({
   secondaryLabel,
   onSecondary,
 }: LiveConfirmModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // Escape takes the primary action, which is always the safe/keep option.
+  useDialogFocus(dialogRef, onPrimary);
+
   return (
     <>
       <div className="live-confirm-backdrop" aria-hidden="true" />
       <div
+        ref={dialogRef}
         className="live-confirm"
         role="dialog"
         aria-modal="true"

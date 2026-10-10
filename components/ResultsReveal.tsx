@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Analysis, formatTime } from "@/lib/analysis";
 import { calculateRaceReadiness, readinessLabel } from "@/lib/readiness";
+import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
 import { CountUp } from "./CountUp";
 import { ScoreGauge } from "./ScoreGauge";
 
@@ -24,29 +25,23 @@ export function ResultsReveal({
   const { archetype } = analysis;
   // Start the gauge + bars at 0 and release on mount so they visibly sweep up.
   const [revealed, setRevealed] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, onClose);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
     const frame = window.requestAnimationFrame(() => setRevealed(true));
 
     return () => {
       document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
       window.cancelAnimationFrame(frame);
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div
+      ref={dialogRef}
       className="results-reveal"
       role="dialog"
       aria-modal="true"
@@ -55,7 +50,7 @@ export function ResultsReveal({
       <div className="results-reveal__card">
         <p className="results-reveal__eyebrow">Race report ready</p>
         {isNewPB ? (
-          <p className="results-reveal__pb">New personal best 🔥</p>
+          <p className="results-reveal__pb">New personal best</p>
         ) : null}
 
         <div className="results-reveal__finish">

@@ -1,6 +1,6 @@
-﻿import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+﻿import dynamic from "next/dynamic";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { toBlob } from "html-to-image";
 import { Analysis, formatTime, tierFor } from "@/lib/analysis";
 import { trackEvent } from "@/lib/analytics";
 import { SavedReport } from "@/lib/reportStorage";
@@ -26,11 +26,22 @@ import { CountUp } from "./CountUp";
 import { Hint } from "./Hint";
 import { OctagonSpinner } from "./OctagonSpinner";
 import { PremiumBadge } from "./PremiumBadge";
-import { RaceFlowMap, RaceStory } from "./RaceVisuals";
 import { RoxzoneCard } from "./RoxzoneCard";
 import { ScoreGauge } from "./ScoreGauge";
 import { ShareArchetypeCard, ShareFinishCard, ShareStoryCard } from "./ShareCards";
 import { TargetSimulator } from "./TargetSimulator";
+
+// The race charts pull in Recharts; split them out so the workspace's first
+// load doesn't carry the charting library before there is a race to chart.
+const chartPlaceholder = () => <div className="chart-placeholder" aria-hidden="true" />;
+const RaceFlowMap = dynamic(
+  () => import("./RaceVisuals").then((mod) => mod.RaceFlowMap),
+  { loading: chartPlaceholder },
+);
+const RaceStory = dynamic(
+  () => import("./RaceVisuals").then((mod) => mod.RaceStory),
+  { loading: chartPlaceholder },
+);
 
 const JUMP_SECTIONS = [
   { id: "report-overview", label: "Overview" },
@@ -361,6 +372,8 @@ export function ReportPanel({
       return null;
     }
 
+    // Loaded on demand: only athletes who export a card pay for the library.
+    const { toBlob } = await import("html-to-image");
     return toBlob(targetRef.current, {
       cacheBust: true,
       pixelRatio: 2,
@@ -452,7 +465,7 @@ export function ReportPanel({
   }
 
   return (
-    <aside className="report" aria-live="polite" ref={reportCaptureRef}>
+    <aside className="report" ref={reportCaptureRef}>
       <div className="report__header">
         <div className="section-heading">
           <p className="eyebrow">Math Engine</p>
@@ -478,7 +491,7 @@ export function ReportPanel({
         </div>
       </div>
       <p className="report__date">
-        {generatedDate ? `Generated ${generatedDate} - Ocht` : "Ocht"}
+        {generatedDate ? `Generated ${generatedDate} · Ocht` : "Ocht"}
       </p>
       <section id="report-overview" className="race-cockpit" aria-label="Race overview">
         <div className="race-cockpit__hero">
@@ -505,7 +518,7 @@ export function ReportPanel({
             <span>Biggest leak</span>
             <strong>{primaryLeak?.label ?? "Not clear"}</strong>
             <small>{biggestLeakDetail}</small>
-            <em>Click for more info</em>
+            <em>More info</em>
           </button>
           <button
             className="race-cockpit__stat race-cockpit__stat--button"
@@ -515,7 +528,7 @@ export function ReportPanel({
             <span>Most controlled split</span>
             <strong>{bestSegment?.label ?? "Not clear"}</strong>
             <small>{bestSplitDetail}</small>
-            <em>Click for more info</em>
+            <em>More info</em>
           </button>
         </div>
         <div className="race-cockpit__action">

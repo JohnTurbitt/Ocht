@@ -12,6 +12,67 @@
 }
 
 /* ── Hero ── */
+// Returning-athlete opener: one quiet row with the last result and the way
+// back into it, in place of the marketing hero.
+.resume-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 22px clamp(18px, 5vw, 72px);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.resume-strip__label {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.resume-strip__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.resume-strip__time {
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.resume-strip__leak {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.resume-strip__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.resume-strip__actions .btn {
+  width: auto;
+}
+
+.resume-strip__actions .hint-toggle {
+  margin-top: 0;
+}
+
 .hero {
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
   gap: 24px 48px;
@@ -48,7 +109,7 @@
   max-width: none;
   margin: 0;
   font-family: var(--font-mono), var(--font-body), monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -90,7 +151,7 @@
   position: relative;
   padding-left: 18px;
   font-family: var(--font-mono), var(--font-body), monospace;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
@@ -484,53 +545,6 @@
   line-height: 1.6;
 }
 
-.intro-guide {
-  display: grid;
-  max-width: 620px;
-  gap: 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px 14px;
-  background: var(--field);
-}
-
-.intro-guide strong {
-  display: block;
-  color: var(--ink);
-  font-size: 0.94rem;
-}
-
-.intro-guide span {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 0.92rem;
-  line-height: 1.45;
-}
-
-.intro-guide__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.intro-guide__actions button {
-  justify-self: start;
-  width: auto;
-  min-height: 38px;
-  margin: 0;
-  border-color: var(--line);
-  padding: 0 12px;
-  background: var(--field);
-  color: var(--ink);
-}
-
-.intro-guide__actions button:hover {
-  border-color: var(--action-bg);
-  background: var(--action-bg);
-  color: var(--action-text);
-}
-
 .demo-modal {
   position: fixed;
   inset: 0;
@@ -631,7 +645,7 @@
      legible in light mode too — --lime is now teal in light theme. */
   background: var(--action-bg);
   color: var(--badge-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 900;
   flex-shrink: 0;
 }
@@ -645,7 +659,7 @@
   grid-column: 2;
   color: var(--muted);
   font-size: 0.88rem;
-  line-height: 1.4;
+  line-height: var(--leading-body);
 }
 
 .demo-modal__example div {
@@ -655,7 +669,7 @@
 .demo-modal__example span {
   margin: 0;
   font-family: var(--font-mono), var(--font-body), monospace;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -1058,46 +1072,9 @@
 }
 
 @media (max-width: 640px) {
-  .cookie-banner {
-    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  body:has(.tab-bar) .cookie-banner {
+    bottom: calc(var(--tabbar-h) + var(--tabbar-raise) + 12px + env(safe-area-inset-bottom, 0px));
   }
-}
-
-.events-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: grid;
-  align-items: end;
-  background: var(--overlay);
-}
-
-.events-sheet__panel {
-  position: relative;
-  width: 100%;
-  max-height: 82dvh;
-  overflow-y: auto;
-  border-top: 1px solid var(--line);
-  border-radius: 16px 16px 0 0;
-  padding: 22px 16px calc(20px + env(safe-area-inset-bottom, 0px));
-  background: var(--panel);
-  box-shadow: var(--shadow);
-}
-
-.events-sheet__close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 1;
-  width: auto;
-  min-height: 34px;
-  margin: 0;
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--field);
-  color: var(--ink);
-  font-weight: 800;
 }
 
 /* Mobile: turn the top tab bar into a sticky bottom nav */
@@ -1125,9 +1102,10 @@
     border-radius: 10px;
     background: transparent;
     color: var(--muted);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 800;
-    letter-spacing: 0.04em;
+    // Zero tracking lets 12px/800 labels fit five columns at 375px.
+    letter-spacing: 0;
   }
 
   .tab-bar__tab:hover {
@@ -1147,7 +1125,7 @@
   }
 
   .tab-bar__label {
-    font-size: 0.66rem;
+    font-size: 0.75rem;
   }
 
   .tab-bar__tab
@@ -1158,7 +1136,7 @@
     margin-right: -26px;
     min-width: 18px;
     height: 18px;
-    font-size: 0.66rem;
+    font-size: 0.6875rem;
   }
 
   // The record link needs an explicit height so its raised badge's negative
@@ -1220,7 +1198,7 @@
     left: 50%;
     transform: translateX(-50%);
     color: var(--lime);
-    font-size: 0.6rem;
+    font-size: 0.75rem;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1229,8 +1207,16 @@
     }
   }
 
-  body {
-    padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+  // Only pages that render the tab bar reserve room for it (the live tracker
+  // and marketing pages have none).
+  body:has(.tab-bar) {
+    padding-bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  // The bottom edge belongs to the tab bar; back-to-top would sit hidden
+  // behind it while still taking keyboard focus.
+  body:has(.tab-bar) .scroll-top {
+    display: none;
   }
 }
 

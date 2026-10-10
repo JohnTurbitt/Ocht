@@ -73,7 +73,7 @@
 
 .progress-stat span {
   font-family: var(--font-mono), var(--font-body), monospace;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
@@ -87,7 +87,7 @@
 }
 
 .progress-stat strong small {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -209,6 +209,7 @@
 }
 
 .empty-state p {
+  max-width: 60ch;
   margin: 0;
   color: var(--muted);
   line-height: 1.55;
@@ -283,7 +284,7 @@
 .history-progression span,
 .history-progression__metrics span {
   color: var(--teal);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 900;
   text-transform: uppercase;
 }
@@ -300,6 +301,7 @@
 
 .history-progression p {
   color: var(--muted);
+  max-width: var(--measure);
   line-height: 1.45;
 }
 
@@ -363,7 +365,7 @@
 .history-compare span,
 .history-compare__panel span {
   color: var(--teal);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 900;
   text-transform: uppercase;
 }
@@ -380,6 +382,7 @@
 
 .history-compare p,
 .history-compare__empty {
+  max-width: var(--measure);
   color: var(--muted);
   line-height: 1.45;
 }
@@ -541,7 +544,7 @@
 }
 
 .personal-records__label {
-  font-size: 11px;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
@@ -555,7 +558,7 @@
 }
 
 .personal-records__date {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--muted);
   font-style: normal;
 }
