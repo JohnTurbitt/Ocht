@@ -481,7 +481,7 @@ export function ReportHistory({
                       Load report
                     </button>
                     <button
-                      className="button-secondary"
+                      className="button-secondary history-card__delete"
                       type="button"
                       onClick={() => void onDeleteReport(report.id)}
                     >

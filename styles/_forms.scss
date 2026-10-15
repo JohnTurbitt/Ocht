@@ -25,70 +25,30 @@
   justify-content: flex-end;
 }
 
-.preset-actions button {
-  width: auto;
-  min-height: 34px;
-  margin: 0;
-  border-color: var(--line);
-  border-radius: 999px;
-  padding: 0 13px;
-  background: var(--field);
-  color: var(--muted);
-  font-size: 0.78rem;
+// Quiet text links: they're utilities, not the next step, so they shouldn't
+// compete with the format picker or Generate for attention.
+.preset-actions {
+  gap: 4px 18px;
 }
 
-.preset-actions button:first-child {
-  border-color: var(--action-bg);
-  background: var(--action-bg);
-  color: var(--action-text);
+.preset-actions button {
+  width: auto;
+  min-height: 32px;
+  margin: 0;
+  border: 0;
+  border-radius: 2px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 500;
 }
 
 .preset-actions button:hover {
-  border-color: var(--action-bg);
-  background: var(--action-bg);
-  color: var(--action-text);
-}
-
-.start-guide {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 18px;
-}
-
-.start-guide article {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 10px;
-  align-items: start;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px;
-  background: var(--field);
-}
-
-.start-guide span {
-  display: inline-grid;
-  width: 28px;
-  height: 28px;
-  grid-row: span 2;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--lime);
-  color: #0a1711;
-  font-size: 0.82rem;
-  font-weight: 900;
-}
-
-.start-guide strong {
-  line-height: 1.15;
-}
-
-.start-guide p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.86rem;
-  line-height: 1.35;
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .scroll-fade-wrap {
@@ -471,8 +431,97 @@ textarea::placeholder {
 /* ══════════════════════════════════════
    8 ROUNDS — paired run + station accordion
 ══════════════════════════════════════ */
-.split-form > .btn {
-  margin-top: 24px;
+/* ── Numbered steps: intro column on the left, inputs on the right ── */
+.form-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px 40px;
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.form-step__intro {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.form-step__num {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--lime);
+}
+
+.form-step__intro h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.15;
+}
+
+.form-step__intro p {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.form-step__link {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--lime);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.form-step__link:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+// The body's first block shouldn't add its own top gap; the step rule
+// already spaces it.
+.form-step__body > :first-child,
+.form-step__body > .scroll-fade-wrap:first-child,
+.form-step__body > .split-group:first-child,
+.form-step__body > .training-context-input:first-child {
+  margin-top: 0;
+}
+
+.form-step--submit {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.form-step--submit .btn {
+  margin: 0;
+}
+
+@media (min-width: 900px) {
+  .form-step {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .form-step--submit .form-step__body {
+    grid-column: 2;
+  }
+
+  .form-step--submit .split-form__cta-hint {
+    text-align: left;
+  }
+}
+
+.training-context-input__title {
+  font-weight: 600;
 }
 
 .split-form__cta-hint {
@@ -492,7 +541,7 @@ textarea::placeholder {
   margin-bottom: 14px;
 }
 
-.rounds__head h3 {
+.rounds__head h4 {
   margin: 0;
   font-size: 1.05rem;
   line-height: 1;
@@ -536,39 +585,125 @@ textarea::placeholder {
   white-space: nowrap;
 }
 
+.rounds__hint {
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.rounds__hint kbd {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+  background: var(--field);
+  color: var(--ink);
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.8rem;
+}
+
 .rounds__list {
   display: grid;
   gap: 6px;
 }
 
+// Flat entry grid: every split is visible and typeable at once, so entry is
+// one continuous run of digits (auto-advance) instead of open/close rounds.
+.rounds__columns,
 .round {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 92px 92px;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.rounds__columns {
+  padding-right: 9px;
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rounds__columns span:first-child,
+.rounds__columns span:nth-child(n + 3) {
+  text-align: center;
+}
+
+.round {
+  row-gap: 6px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--field);
+  padding-right: 8px;
+  background: var(--surface);
   overflow: hidden;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 .round--filled {
   border-color: color-mix(in srgb, var(--lime) 38%, var(--line));
 }
 
-.round[open] {
-  background: var(--surface);
+.round:focus-within {
+  border-color: var(--teal);
 }
 
-.round__summary {
+.round__input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  margin-block: 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 4px;
+  background: var(--field);
+  color: var(--ink);
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-align: center;
+  outline: none;
+  // Keep a focused split clear of the sticky live strip below it.
+  scroll-margin-bottom: 160px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.round__input:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.round__input::selection {
+  background: color-mix(in srgb, var(--lime) 45%, transparent);
+  color: var(--ink);
+}
+
+.round__input.is-invalid {
+  border-color: var(--red);
+  background: var(--error-soft);
+}
+
+.round__input.is-invalid:focus {
+  box-shadow: 0 0 0 3px var(--error-focus);
+}
+
+.round__errors {
+  grid-column: 2 / -1;
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px 10px 0;
-  cursor: pointer;
-  list-style: none;
+  gap: 2px;
+  padding-bottom: 8px;
 }
 
-.round__summary::-webkit-details-marker {
-  display: none;
+.rounds__paste-note {
+  margin: 8px 0 0;
+  color: var(--teal);
+  font-size: 0.84rem;
+}
+
+.rounds__paste-note:empty {
+  margin: 0;
 }
 
 .round__num {
@@ -576,7 +711,6 @@ textarea::placeholder {
   align-items: center;
   justify-content: center;
   align-self: stretch;
-  min-height: 48px;
   border-right: 1px solid var(--line);
   background: color-mix(in srgb, var(--lime) 10%, transparent);
   font-family: var(--font-mono), var(--font-body), monospace;
@@ -589,12 +723,6 @@ textarea::placeholder {
   background: var(--accent-soft);
 }
 
-.round__meta {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
 .round__name {
   font-size: 0.95rem;
   font-weight: 800;
@@ -604,53 +732,231 @@ textarea::placeholder {
   white-space: nowrap;
 }
 
-.round__times {
+// Live strip: the preview report pinned to the bottom of the viewport while
+// the rounds are on screen.
+.live-strip {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 150px);
+  grid-template-areas: "finish gap spark leak";
+  align-items: center;
+  gap: 10px 20px;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.live-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--lime);
+}
+
+.live-strip__finish {
+  grid-area: finish;
+  display: grid;
+  gap: 2px;
+}
+
+.live-strip__finish span,
+.live-strip__leak span {
   font-family: var(--font-mono), var(--font-body), monospace;
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
-.round__times em {
-  font-style: normal;
-  color: var(--muted);
-}
-
-.round__times em.is-set {
-  color: var(--ink);
-}
-
-.round__state {
-  font-family: var(--font-mono), var(--font-body), monospace;
-  font-size: 0.75rem;
-  letter-spacing: 0.12em;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--muted);
-  padding-right: 14px;
-}
-
-.round--filled .round__state {
   color: var(--teal);
 }
 
-.round__body {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  padding: 4px 14px 16px;
+.live-strip__finish strong {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 
-.round__body .field input {
+.live-strip__finish small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.live-strip__gap {
+  grid-area: gap;
+  justify-self: start;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 9px;
   font-family: var(--font-mono), var(--font-body), monospace;
-  letter-spacing: 0.04em;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-@media (max-width: 540px) {
-  .round__body {
-    grid-template-columns: 1fr;
+.live-strip__gap.is-behind {
+  border-color: color-mix(in srgb, var(--flow-leak) 45%, var(--line));
+  color: var(--red);
+}
+
+.live-strip__gap.is-ahead {
+  border-color: color-mix(in srgb, var(--flow-strong) 45%, var(--line));
+  color: var(--teal);
+}
+
+.live-strip__spark {
+  grid-area: spark;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 3px;
+  height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+
+.live-strip__spark i {
+  display: block;
+  height: 4px;
+  border-radius: 2px 2px 0 0;
+  background: var(--line);
+  outline: 1.5px solid transparent;
+  outline-offset: 1px;
+  transition:
+    height 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.25s ease,
+    outline-color 0.15s ease;
+}
+
+.live-strip__spark i[data-status="strong"] {
+  background: var(--flow-strong);
+}
+
+.live-strip__spark i[data-status="steady"] {
+  background: var(--flow-steady);
+}
+
+.live-strip__spark i[data-status="leak"] {
+  background: var(--flow-leak);
+}
+
+.live-strip__spark i.is-focus {
+  outline-color: var(--ink);
+}
+
+.live-strip__leak {
+  grid-area: leak;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.live-strip__leak span {
+  color: var(--red);
+}
+
+.live-strip__leak strong {
+  overflow: hidden;
+  font-size: 0.92rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.live-strip__leak small {
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.74rem;
+  color: var(--red);
+}
+
+@media (max-width: 760px) {
+  .live-strip {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "finish gap"
+      "spark leak";
+  }
+
+  .live-strip__gap {
+    justify-self: end;
+  }
+
+  .live-strip__leak {
+    max-width: 130px;
+  }
+}
+
+@media (max-width: 640px) {
+  .live-strip {
+    // Sit above the fixed mobile tab bar and its raised Record button.
+    bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 12px;
+  }
+
+  .live-strip__finish strong {
+    font-size: 1.45rem;
+  }
+
+  .round__input {
+    scroll-margin-bottom: 240px;
+  }
+}
+
+@media (max-width: 480px) {
+  // Station names move above the inputs, so the header keeps only the
+  // Run / Station column labels, aligned to the two input columns.
+  .rounds__columns {
+    grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .rounds__columns span:nth-child(2) {
+    display: none;
+  }
+
+  .round {
+    grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "num name name"
+      "num run station";
+    padding: 8px 8px 0 0;
+  }
+
+  .round__num {
+    grid-area: num;
+    margin-top: -8px;
+  }
+
+  .round__name {
+    grid-area: name;
+  }
+
+  .round__input {
+    margin-block: 0 8px;
+  }
+
+  .round__input:nth-of-type(1) {
+    grid-area: run;
+  }
+
+  .round__input:nth-of-type(2) {
+    grid-area: station;
   }
 
   .rounds__head {
     justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-strip__spark i {
+    transition: none;
   }
 }

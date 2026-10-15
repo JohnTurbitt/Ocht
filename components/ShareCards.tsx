@@ -1,245 +1,309 @@
 "use client";
 
-import { RefObject, useId } from "react";
+import { RefObject } from "react";
 import { Analysis, formatTime } from "@/lib/analysis";
+import { getRaceFormatOption } from "@/lib/raceFormats";
+import { assessTarget } from "@/lib/readiness";
 import { AvatarMark } from "./AvatarMark";
 import { OchtShield } from "./OchtShield";
 
-type ShareCardProps = {
+// One configurable race poster replaces the old fixed finish / archetype /
+// story cards. It always renders at real export pixels (1080 wide) and is
+// scaled down for previews, so what you see is exactly what gets exported.
+// Colours are a fixed export palette (see .race-poster in _share.scss) so a
+// poster looks identical whatever the app theme.
+
+export type PosterHeadline = "finish" | "gap" | "leak" | "archetype" | "pbs";
+export type PosterSize = "story" | "post" | "square";
+
+export const POSTER_SIZES: Record<PosterSize, { label: string; height: number }> = {
+  story: { label: "Story", height: 1920 },
+  post: { label: "Post", height: 1350 },
+  square: { label: "Square", height: 1080 },
+};
+
+export type PosterPb = { label: string; time: string };
+
+// Export palette for the SVG waveform (presentation attributes take literal
+// colours so html-to-image and Safari render them reliably).
+const WAVE_COLORS = { strong: "#60c878", steady: "#e3a94a", leak: "#f06b5d" } as const;
+
+type RacePosterProps = {
   analysis: Analysis;
+  headline: PosterHeadline;
+  size: PosterSize;
   generatedDate: string;
   athleteName?: string;
   avatarColor?: string;
   avatarIcon?: string;
+  photoUrl?: string | null;
+  showAthlete?: boolean;
+  showWave?: boolean;
+  showStats?: boolean;
+  pbs?: PosterPb[];
   captureRef?: RefObject<HTMLDivElement | null>;
 };
 
-function CardHeader({
-  generatedDate,
-  athleteName,
-  avatarColor,
-  avatarIcon,
-}: {
-  generatedDate: string;
-  athleteName?: string;
-  avatarColor?: string;
-  avatarIcon?: string;
-}) {
-  const initial = athleteName?.trim().charAt(0).toUpperCase() || "";
+function RaceWave({ analysis }: { analysis: Analysis }) {
+  const segments = analysis.raceSegments.filter((segment) => segment.actualSeconds > 0);
+  const total = segments.reduce((sum, segment) => sum + segment.actualSeconds, 0);
+
+  if (segments.length < 2 || total <= 0) {
+    return <div />;
+  }
+
+  const width = 928;
+  const height = 190;
+  const base = height - 34;
+  const maxLeak = Math.max(1, ...segments.map((segment) => segment.leakSeconds));
+  const starts = segments.reduce<number[]>((acc, segment, index) => {
+    acc.push(index === 0 ? 0 : acc[index - 1] + (segments[index - 1].actualSeconds / total) * width);
+    return acc;
+  }, []);
 
   return (
-    <div className="share-card__top">
-      <div className="share-card__brand">
-        <OchtShield size={34} />
-        <span className="share-card__wordmark">
-          ocht<em>.</em>
-        </span>
+    <div className="race-poster__wave">
+      <div className="race-poster__wave-legend">
+        <span>Start</span>
+        <span>Split by split</span>
+        <span>Finish</span>
       </div>
-      {athleteName ? (
-        <div className="share-card__athlete">
-          <span
-            className="share-card__avatar"
-            style={{ background: avatarColor }}
-          >
-            <AvatarMark icon={avatarIcon ?? "initial"} initial={initial} />
-          </span>
-          <span className="share-card__athlete-meta">
-            <strong>{athleteName}</strong>
-            <span>{generatedDate || "Ocht"}</span>
-          </span>
-        </div>
-      ) : (
-        <span className="share-card__date">{generatedDate || "Ocht"}</span>
-      )}
-    </div>
-  );
-}
-
-function CardFooter({ analysis }: { analysis: Analysis }) {
-  return (
-    <div className="share-card__foot">
-      <span>
-        {analysis.raceFormat.toUpperCase()} · {analysis.levelLabel}
-      </span>
-      <span className="share-card__handle">ocht.app</span>
-    </div>
-  );
-}
-
-export function ShareFinishCard({
-  analysis,
-  generatedDate,
-  athleteName,
-  avatarColor,
-  avatarIcon,
-  captureRef,
-}: ShareCardProps) {
-  const hasTarget = analysis.targetSeconds > 0;
-  const delta =
-    hasTarget && analysis.targetGapSeconds > 0
-      ? {
-          tone: "over" as const,
-          text: `+${formatTime(analysis.targetGapSeconds)} vs target`,
-        }
-      : hasTarget
-        ? { tone: "under" as const, text: "On target" }
-        : {
-            tone: "under" as const,
-            text: `Next step ${formatTime(analysis.predictedTargetSeconds)}`,
-          };
-
-  const kpis = [
-    { label: "Avg run", value: analysis.averageRunPace },
-    { label: "Realistic gain", value: formatTime(analysis.recoverableSeconds) },
-    {
-      label: "Biggest leak",
-      value: analysis.topLeaks[0]?.label ?? "Balanced",
-    },
-  ];
-
-  return (
-    <div className="share-card share-card--finish" ref={captureRef}>
-      <CardHeader
-        generatedDate={generatedDate}
-        athleteName={athleteName}
-        avatarColor={avatarColor}
-        avatarIcon={avatarIcon}
-      />
-      <div className="share-card__body">
-        <p className="share-card__eyebrow">Projected finish</p>
-        <div className="share-card__finish">{formatTime(analysis.finishSeconds)}</div>
-        <div className={`share-card__delta share-card__delta--${delta.tone}`}>
-          {delta.text}
-        </div>
-      </div>
-      <div className="share-card__kpis">
-        {kpis.map((kpi) => (
-          <div className="share-card__kpi" key={kpi.label}>
-            <span>{kpi.label}</span>
-            <strong>{kpi.value}</strong>
-          </div>
-        ))}
-      </div>
-      <CardFooter analysis={analysis} />
-    </div>
-  );
-}
-
-const SCORE_ROWS: {
-  key: keyof Analysis["archetype"]["scores"];
-  label: string;
-}[] = [
-  { key: "engine", label: "Run engine" },
-  { key: "strength", label: "Strength" },
-  { key: "durability", label: "Durability" },
-  { key: "consistency", label: "Consistency" },
-];
-
-export function ShareArchetypeCard({
-  analysis,
-  generatedDate,
-  athleteName,
-  avatarColor,
-  avatarIcon,
-  captureRef,
-}: ShareCardProps) {
-  const { archetype } = analysis;
-
-  return (
-    <div className="share-card share-card--archetype" ref={captureRef}>
-      <CardHeader
-        generatedDate={generatedDate}
-        athleteName={athleteName}
-        avatarColor={avatarColor}
-        avatarIcon={avatarIcon}
-      />
-      <div className="share-card__body">
-        <p className="share-card__eyebrow">Athlete archetype</p>
-        <div className="share-card__archetype">{archetype.label}</div>
-        <p className="share-card__tagline">{archetype.tagline}</p>
-      </div>
-      <div className="share-card__bars">
-        {SCORE_ROWS.map(({ key, label }) => {
-          const score = archetype.scores[key];
-          const tier = score >= 75 ? "high" : score >= 50 ? "mid" : "low";
+      <svg
+        className="race-poster__wave-svg"
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <line x1={0} x2={width} y1={base} y2={base} stroke="rgba(244,247,239,0.18)" strokeWidth={2} />
+        {segments.map((segment, index) => {
+          const segmentWidth = (segment.actualSeconds / total) * width;
+          const barHeight = 22 + (segment.leakSeconds / maxLeak) * (base - 28);
+          const left = starts[index] + 2;
+          const barWidth = Math.max(2, segmentWidth - 4);
 
           return (
-            <div className="share-card__bar" key={key}>
-              <div className="share-card__bar-head">
-                <span>{label}</span>
-                <strong>{score}</strong>
-              </div>
-              <div className="share-card__bar-track">
-                <div
-                  className={`share-card__bar-fill share-card__bar-fill--${tier}`}
-                  style={{ width: `${score}%` }}
+            <g key={segment.id}>
+              <rect
+                x={left}
+                y={base - barHeight}
+                width={barWidth}
+                height={barHeight}
+                rx={5}
+                fill={WAVE_COLORS[segment.status]}
+                opacity={segment.type === "run" ? 1 : 0.8}
+              />
+              {segment.type === "station" ? (
+                <rect
+                  x={left}
+                  y={base + 12}
+                  width={barWidth}
+                  height={7}
+                  rx={3}
+                  fill="rgba(244,247,239,0.3)"
                 />
-              </div>
-            </div>
+              ) : null}
+            </g>
           );
         })}
-      </div>
-      <div className="share-card__finish-line">
-        Projected finish
-        <strong>{formatTime(analysis.finishSeconds)}</strong>
-      </div>
-      <CardFooter analysis={analysis} />
+      </svg>
     </div>
   );
 }
 
-type StoryPRRow = {
-  label: string;
-  time: string;
-  isNew: boolean;
-};
+function HeadlineContent({
+  headline,
+  analysis,
+  pbs,
+}: {
+  headline: PosterHeadline;
+  analysis: Analysis;
+  pbs: PosterPb[];
+}) {
+  const formatLabel = getRaceFormatOption(analysis.raceFormat).label;
+  const target = assessTarget(analysis);
+  const finishSeconds = analysis.hasRoxzone ? analysis.officialFinishSeconds : analysis.finishSeconds;
+  const topLeak = analysis.topLeaks[0];
 
-type ShareStoryCardProps = {
-  score: number;
-  tierLabel: string;
-  athleteName?: string;
-  eventDate: string;
-  prRows: StoryPRRow[];
-  captureRef?: RefObject<HTMLDivElement | null>;
-};
-
-export function ShareStoryCard({ score, tierLabel, athleteName, eventDate, prRows, captureRef }: ShareStoryCardProps) {
-  const glowId = useId();
-  const octPts = "30,4 70,4 96,30 96,70 70,96 30,96 4,70 4,30";
-  return (
-    <div className="share-card share-card--story" ref={captureRef}>
-      <div className="share-card__story-brand">
-        <OchtShield size={34} />
-        <span className="share-card__wordmark">ocht<em>.</em></span>
-      </div>
-      <div className="share-card__story-octagon">
-        <svg width="360" height="360" viewBox="0 0 100 100" aria-hidden="true">
-          <defs>
-            <filter id={glowId}>
-              <feGaussianBlur stdDeviation="3" result="blur" />
-              <feComposite in="SourceGraphic" in2="blur" operator="over" />
-            </filter>
-          </defs>
-          <polygon points={octPts} fill="none" stroke="#C8FF2E" strokeWidth="2" filter={`url(#${glowId})`} />
-          <text x="50" y="46" textAnchor="middle" fontSize="28" fontWeight="900" fill="#C8FF2E" fontFamily="var(--font-display),sans-serif">{score}</text>
-          <text x="50" y="62" textAnchor="middle" fontSize="9" fill="#e8e8e8" fontFamily="var(--font-display),sans-serif" fontWeight="700">{tierLabel.toUpperCase()}</text>
-        </svg>
-      </div>
-      {athleteName && <p className="share-card__story-athlete">{athleteName}</p>}
-      <p className="share-card__story-date">{eventDate}</p>
-      {prRows.length > 0 && (
-        <div className="share-card__pr-table">
-          <p className="share-card__pr-table-title">Personal Records</p>
-          {prRows.map((row) => (
-            <div key={row.label} className="share-card__pr-row">
-              <span className="share-card__pr-station">{row.label}</span>
-              <span className="share-card__pr-time">{row.time}</span>
-              {row.isNew && <span className="share-card__pr-badge">PR</span>}
+  switch (headline) {
+    case "gap":
+      return (
+        <>
+          <span className="race-poster__eyebrow">
+            Against my {formatTime(analysis.targetSeconds)} target
+          </span>
+          {target.onTarget ? (
+            <p className="race-poster__hero race-poster__hero--word">On target</p>
+          ) : (
+            <p className="race-poster__hero">+{formatTime(target.gapSeconds)}</p>
+          )}
+          <div className="race-poster__sub">
+            Finished in {formatTime(finishSeconds)}
+            {!target.onTarget && target.reachableSeconds > 0 ? (
+              <span className="race-poster__pill race-poster__pill--good">
+                {formatTime(target.reachableSeconds)} within reach
+              </span>
+            ) : null}
+          </div>
+        </>
+      );
+    case "leak":
+      return (
+        <>
+          <span className="race-poster__eyebrow">Biggest leak</span>
+          <p className="race-poster__hero race-poster__hero--word">
+            {topLeak?.label ?? "Balanced race"}
+          </p>
+          {topLeak ? (
+            <div className="race-poster__sub">
+              {topLeak.detail}
+              <span className="race-poster__pill race-poster__pill--good">
+                {formatTime(topLeak.recoverableSeconds)} to gain
+              </span>
             </div>
-          ))}
+          ) : null}
+        </>
+      );
+    case "archetype":
+      return (
+        <>
+          <span className="race-poster__eyebrow">Athlete archetype</span>
+          <p className="race-poster__hero race-poster__hero--word">{analysis.archetype.label}</p>
+          <div className="race-poster__sub">{analysis.archetype.tagline}</div>
+        </>
+      );
+    case "pbs":
+      return (
+        <>
+          <span className="race-poster__eyebrow">
+            {pbs.length} personal best{pbs.length === 1 ? "" : "s"}
+          </span>
+          <ul className="race-poster__pbs">
+            {pbs.slice(0, 4).map((pb) => (
+              <li key={pb.label}>
+                <span>{pb.label}</span> <b>{pb.time}</b>
+              </li>
+            ))}
+          </ul>
+        </>
+      );
+    default:
+      return (
+        <>
+          <span className="race-poster__eyebrow">
+            {formatLabel} {analysis.hasRoxzone ? "finish" : "moving time"}
+          </span>
+          <p className="race-poster__hero">{formatTime(finishSeconds)}</p>
+          <div className="race-poster__sub">
+            {target.hasTarget ? (
+              <span
+                className={
+                  target.onTarget
+                    ? "race-poster__pill race-poster__pill--good"
+                    : "race-poster__pill race-poster__pill--bad"
+                }
+              >
+                {target.onTarget ? "On target" : `+${formatTime(target.gapSeconds)} vs target`}
+              </span>
+            ) : null}
+            {analysis.archetype.label}
+          </div>
+        </>
+      );
+  }
+}
+
+export function RacePoster({
+  analysis,
+  headline,
+  size,
+  generatedDate,
+  athleteName,
+  avatarColor,
+  avatarIcon,
+  photoUrl,
+  showAthlete = true,
+  showWave = true,
+  showStats = true,
+  pbs = [],
+  captureRef,
+}: RacePosterProps) {
+  const formatLabel = getRaceFormatOption(analysis.raceFormat).label;
+  const initial = athleteName?.trim().charAt(0).toUpperCase() || "";
+  const bestStation = [...analysis.stationResults]
+    .filter((station) => station.seconds > 0)
+    .sort((a, b) => a.gap - b.gap)[0];
+  const stats =
+    headline === "leak"
+      ? [
+          { label: "Finish", value: formatTime(analysis.finishSeconds), word: false },
+          { label: "Avg run", value: analysis.averageRunPace, word: false },
+          { label: "Strongest", value: bestStation?.label ?? "None", word: true },
+        ]
+      : [
+          { label: "Avg run", value: analysis.averageRunPace, word: false },
+          { label: "Realistic gain", value: formatTime(analysis.recoverableSeconds), word: false },
+          { label: "Biggest leak", value: analysis.topLeaks[0]?.label ?? "None", word: true },
+        ];
+
+  return (
+    <div
+      className={`race-poster race-poster--${size}${photoUrl ? " race-poster--photo" : ""}`}
+      style={{ height: POSTER_SIZES[size].height }}
+      ref={captureRef}
+    >
+      {photoUrl ? (
+        <>
+          <div
+            className="race-poster__photo"
+            style={{ backgroundImage: `url("${photoUrl}")` }}
+          />
+          <div className="race-poster__shade" />
+        </>
+      ) : null}
+      <div className="race-poster__glow" />
+
+      <div className="race-poster__top">
+        <span className="race-poster__brand">
+          <OchtShield size={50} />
+          <span>
+            ocht<em>.</em>
+          </span>
+        </span>
+        {showAthlete && athleteName ? (
+          <span className="race-poster__athlete">
+            <span className="race-poster__avatar" style={{ background: avatarColor }}>
+              <AvatarMark icon={avatarIcon ?? "initial"} initial={initial} />
+            </span>
+            {athleteName}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="race-poster__headline">
+        <HeadlineContent headline={headline} analysis={analysis} pbs={pbs} />
+      </div>
+
+      {showWave ? <RaceWave analysis={analysis} /> : <div />}
+
+      <div className="race-poster__bottom">
+        {showStats ? (
+          <div className="race-poster__stats">
+            {stats.map((stat) => (
+              <div className="race-poster__stat" key={stat.label}>
+                <span>{stat.label}</span>
+                <b className={stat.word ? "is-word" : undefined}>{stat.value}</b>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <div className="race-poster__foot">
+          <span>
+            {formatLabel} · {analysis.levelLabel}
+            {generatedDate ? ` · ${generatedDate}` : ""}
+          </span>
+          <b>ocht.app</b>
         </div>
-      )}
-      <span className="share-card__story-handle">ocht.app</span>
+      </div>
     </div>
   );
 }

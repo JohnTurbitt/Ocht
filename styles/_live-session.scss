@@ -508,6 +508,20 @@ $live-action-text: #10130f;
   font-size: 0.9rem;
 }
 
+// Non-destructive alternative: outlined like the secondary, but in ink so it
+// never reads as the destructive choice.
+.live-confirm__neutral {
+  width: 100%;
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid $live-line;
+  border-radius: 14px;
+  background: transparent;
+  color: $live-ink;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+
 .live-confirm__secondary {
   width: 100%;
   min-height: 0;

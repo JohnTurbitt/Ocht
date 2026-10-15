@@ -431,11 +431,17 @@ export function LiveSessionTracker({
 
       {stopConfirmOpen ? (
         <LiveConfirmModal
-          title="Stop session?"
-          body="Your progress won't be saved and you'll be taken back to home."
+          title="End this session?"
+          body="Save your laps to finish later from Record, or discard them for good."
           primaryLabel="Keep going"
           onPrimary={() => setStopConfirmOpen(false)}
-          secondaryLabel="Stop & go home"
+          neutralLabel="Save laps & leave"
+          onNeutral={() => {
+            // The draft is already saved after every lap; leaving keeps it.
+            setStopConfirmOpen(false);
+            onExit();
+          }}
+          secondaryLabel="Discard session"
           onSecondary={confirmStop}
         />
       ) : null}

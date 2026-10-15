@@ -12,21 +12,22 @@
 }
 
 /* ── Hero ── */
-// Returning-athlete opener: one quiet row with the last result and the way
-// back into it, in place of the marketing hero.
+// Returning-athlete opener: one quiet line under the tab bar with the last
+// result and the way back into it, in place of the marketing hero.
 .resume-strip {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 32px;
-  padding: 22px clamp(18px, 5vw, 72px);
+  align-items: baseline;
+  gap: 6px 18px;
+  // The workspace grid gap already spaces it from the tab bar; pull it a
+  // little closer so it reads as part of the New report tab.
+  margin-top: -10px;
+  padding: 0 0 16px;
   border-bottom: 1px solid var(--line);
-  background: var(--paper);
 }
 
 .resume-strip__label {
-  margin: 0 0 6px;
+  margin: 0;
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 500;
@@ -36,17 +37,9 @@
   color: var(--muted);
 }
 
-.resume-strip__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 16px;
-  margin: 0;
-}
-
 .resume-strip__time {
   font-family: var(--font-mono);
-  font-size: 1.75rem;
+  font-size: 1.15rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -55,22 +48,33 @@
 
 .resume-strip__leak {
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.92rem;
 }
 
-.resume-strip__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-}
-
-.resume-strip__actions .btn {
+.resume-strip__open {
   width: auto;
+  min-height: 0;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--lime);
+  cursor: pointer;
 }
 
-.resume-strip__actions .hint-toggle {
-  margin-top: 0;
+.resume-strip__open:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.resume-strip__open:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
 .hero {
@@ -257,7 +261,9 @@
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
   min-height: 64px;
-  padding: 8px clamp(18px, 5vw, 72px);
+  // Same left/right edge as .workspace (max 1120px, centred, same gutter), so
+  // the logo lines up with the tab bar and the content below it.
+  padding: 8px max(clamp(18px, 5vw, 72px), calc((100% - 1120px) / 2 + clamp(18px, 5vw, 72px)));
   background: color-mix(in srgb, var(--panel) 94%, transparent);
   backdrop-filter: blur(16px);
   box-shadow: 0 8px 22px rgba(22, 28, 18, 0.06);
@@ -288,12 +294,6 @@
 .site-header__wordmark em {
   color: var(--teal);
   font-style: normal;
-}
-
-.site-header__nav {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
 }
 
 .site-header__nav {
@@ -992,31 +992,56 @@
   flex-shrink: 0;
 }
 
+// Desktop Record: an outlined pill with a stopwatch, the one control in the
+// tab row with a shape of its own. It fills with the action colour on hover.
 .tab-bar__record {
   order: 5;
   margin-left: auto;
   gap: 8px;
-  border-bottom-color: transparent;
+  border: 1.5px solid var(--lime);
   border-radius: 999px;
-  padding: 6px 18px 6px 6px;
-  background: var(--action-bg);
-  color: var(--action-text);
+  padding: 6px 18px 6px 10px;
+  background: transparent;
+  color: var(--lime);
   font-weight: 800;
   /* .tab-bar__tab's other members are all <button>s (never underlined); this
      one is a next/link <a>, which needs the underline reset explicitly. */
   text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 
 .tab-bar__record:hover,
+.tab-bar__record:focus-visible,
 .tab-bar__record.is-active {
-  border-bottom-color: transparent;
+  border-color: var(--action-bg);
   background: var(--action-bg);
   color: var(--action-text);
 }
 
-.tab-bar__record-badge {
+.tab-bar__record:active {
+  transform: translateY(1px);
+}
+
+// Doubled up so it outranks .record-badge's lime fill (_record-badge.scss
+// loads later); on desktop the stopwatch is a line icon in currentColor.
+.tab-bar__record .tab-bar__record-badge {
   width: 24px;
   height: 24px;
+  background: none;
+}
+
+.tab-bar__record .record-badge__icon {
+  width: 100%;
+  height: 100%;
+}
+
+.tab-bar__record .record-badge__face,
+.tab-bar__record .record-badge__hand {
+  stroke: currentColor;
+}
+
+.tab-bar__record .record-badge__crown {
+  fill: currentColor;
 }
 
 .tab-bar__record-rings {
@@ -1160,13 +1185,37 @@
     padding: 0;
   }
 
-  .tab-bar__record-badge {
+  // Mobile: the raised lime circle returns, with a dark stopwatch.
+  .tab-bar__record,
+  .tab-bar__record:hover,
+  .tab-bar__record:focus-visible,
+  .tab-bar__record.is-active {
+    border: none;
+    background: transparent;
+  }
+
+  .tab-bar__record .record-badge__icon {
+    width: 58%;
+    height: 58%;
+  }
+
+  .tab-bar__record .record-badge__face,
+  .tab-bar__record .record-badge__hand {
+    stroke: #0e1914;
+  }
+
+  .tab-bar__record .record-badge__crown {
+    fill: #0e1914;
+  }
+
+  .tab-bar__record .tab-bar__record-badge {
     position: absolute;
     top: -30px;
     left: 50%;
     transform: translateX(-50%);
     width: 62px;
     height: 62px;
+    background: radial-gradient(circle at 35% 30%, #d8ff6a, #b6ef00 60%, #94c700 100%);
     box-shadow:
       0 8px 20px -4px rgba(200, 255, 46, 0.45),
       0 0 0 6px var(--panel);
@@ -1387,14 +1436,14 @@
 }
 
 .dev-mode-badge {
-  // Fixed and out of the header's flex flow on purpose: as an inline flex
-  // item it could push the header to wrap onto two lines on narrow
-  // viewports, growing it past the height `.report-jump-nav`'s sticky
-  // `top: 72px` assumes and hiding the jump nav underneath the header.
-  position: fixed;
-  right: 12px;
-  bottom: 12px;
-  z-index: 300;
+  // In normal flow at the start of the header actions. It used to be
+  // `position: fixed`, but the header's backdrop-filter makes the header
+  // its containing block, so it pinned to the header's corner and sat on
+  // top of the account button. nowrap + flex-shrink keep it from forcing
+  // the header onto two lines (which would break the jump nav's sticky
+  // `top: 72px`).
+  flex: 0 0 auto;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   padding: 3px 10px;

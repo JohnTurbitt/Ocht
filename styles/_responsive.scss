@@ -139,8 +139,6 @@
   .benchmark-context,
   .history-compare,
   .history-progression__metrics,
-  .readiness-card,
-  .readiness-card__grid,
   .positive-grid {
     grid-template-columns: 1fr;
   }
@@ -240,9 +238,6 @@
     }
   }
 
-  .start-guide {
-    grid-template-columns: 1fr;
-  }
 
   .auth-panel {
     grid-column: 1 / -1;
@@ -587,7 +582,6 @@
     min-height: 44px;
   }
 
-  .preset-actions button,
   .field-action,
   .training-context-input__header button,
   .field .station-name-input,

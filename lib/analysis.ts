@@ -208,7 +208,11 @@ export const initialStations: Record<StationKey, string> = {
   wallBalls: "6:50",
 };
 
-export function parseTime(value: string) {
+export function parseTime(value: string | undefined) {
+  if (!value) {
+    return 0;
+  }
+
   const parts = value.trim().split(":").map(Number);
 
   if (parts.some(Number.isNaN)) {

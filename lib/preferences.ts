@@ -23,28 +23,77 @@ function readStorageWithLegacy(key: string, legacyKey: string) {
   return legacyValue;
 }
 
-export function readPreferredTheme(): Theme {
+/** What the user picked; "system" follows the device's light/dark setting. */
+export type ThemePreference = Theme | "system";
+
+export function readThemePreference(): ThemePreference {
   if (typeof window === "undefined") {
     return "dark";
   }
 
   const savedTheme = readStorageWithLegacy(themeStorageKey, legacyThemeStorageKey);
 
-  if (savedTheme === "light" || savedTheme === "dark") {
+  if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
     return savedTheme;
   }
 
-  // Dark is the default skin; users can still switch to light (and that choice
-  // is remembered). We intentionally do not follow the OS preference here.
+  // Dark is the default skin. Following the device is opt-in ("system").
   return "dark";
+}
+
+export function resolveTheme(preference: ThemePreference): Theme {
+  if (preference !== "system") {
+    return preference;
+  }
+
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return "dark";
+  }
+
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+/** The theme to render right now, with "system" resolved. */
+export function readPreferredTheme(): Theme {
+  return resolveTheme(readThemePreference());
 }
 
 export function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
 }
 
-export function persistTheme(theme: Theme) {
-  window.localStorage.setItem(themeStorageKey, theme);
+export function persistTheme(preference: ThemePreference) {
+  window.localStorage.setItem(themeStorageKey, preference);
+}
+
+const showHintsKey = "ocht.showHints";
+
+/** The athlete's saved beginner-hints choice, or null if they never chose. */
+export function readShowHints(): boolean | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  const saved = window.localStorage.getItem(showHintsKey);
+  return saved === "true" ? true : saved === "false" ? false : null;
+}
+
+/**
+ * Whether beginner hints are on: the saved choice, otherwise on only for
+ * athletes who haven't generated a report yet (the same default the app page
+ * applies; the key mirrors hasGeneratedReportKey there).
+ */
+export function resolveShowHints(): boolean {
+  const saved = readShowHints();
+  if (saved !== null) {
+    return saved;
+  }
+
+  return window.localStorage.getItem("ocht.hasGeneratedReport") !== "true";
+}
+
+export function persistShowHints(show: boolean) {
+  window.localStorage.setItem(showHintsKey, String(show));
 }
 
 export function readPreferredDistanceUnit(): DistanceUnit {

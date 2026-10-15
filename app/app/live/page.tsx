@@ -10,6 +10,7 @@ import { ResultsReveal } from "@/components/ResultsReveal";
 import {
   LiveSessionDraft,
   LiveSessionFormat,
+  buildSegmentSequence,
   clearDraft,
   loadDraft,
 } from "@/lib/liveSession";
@@ -180,13 +181,33 @@ export default function LiveSessionPage() {
       {resumePrompt ? (
         <LiveConfirmModal
           title="Unfinished session"
-          body="You have an unfinished live session in progress. Resume it, or start a new session and discard it?"
-          primaryLabel="Resume session"
+          body={describeDraft(resumePrompt)}
+          primaryLabel={resumeLabel(resumePrompt)}
           onPrimary={handleResumeDraft}
-          secondaryLabel="Start new session"
+          secondaryLabel="Discard & start new"
           onSecondary={handleDiscardDraft}
         />
       ) : null}
     </>
   );
+}
+
+// Tell the athlete exactly what they'd be resuming, so "Resume" vs "Discard"
+// is an informed choice rather than a guess.
+function describeDraft(draft: LiveSessionDraft): string {
+  const sequence = buildSegmentSequence(draft.raceFormat);
+  const done = Math.min(draft.segments.length, sequence.length);
+  const next = sequence[done];
+  const started = new Date(draft.startedAt);
+  const startedText = Number.isNaN(started.getTime())
+    ? ""
+    : ` Started ${started.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}.`;
+  const nextText = next ? ` Next up: ${next.label}.` : " All laps recorded.";
+  return `${done} of ${sequence.length} laps saved.${nextText}${startedText}`;
+}
+
+function resumeLabel(draft: LiveSessionDraft): string {
+  const sequence = buildSegmentSequence(draft.raceFormat);
+  const next = sequence[Math.min(draft.segments.length, sequence.length)];
+  return next ? `Resume at ${next.label}` : "Resume session";
 }

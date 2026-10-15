@@ -4,6 +4,8 @@ import { OchtShield } from "./OchtShield";
 
 type AthleteArchetypeCardProps = {
   analysis: Analysis;
+  /** When set, the score bars are replaced by a link to the full profile. */
+  profileHref?: string;
 };
 
 const SCORE_LABELS: { key: keyof Analysis["archetype"]["scores"]; label: string }[] =
@@ -26,7 +28,10 @@ function scoreTier(score: number) {
   return "low";
 }
 
-export function AthleteArchetypeCard({ analysis }: AthleteArchetypeCardProps) {
+export function AthleteArchetypeCard({
+  analysis,
+  profileHref,
+}: AthleteArchetypeCardProps) {
   const { archetype } = analysis;
 
   return (
@@ -47,6 +52,14 @@ export function AthleteArchetypeCard({ analysis }: AthleteArchetypeCardProps) {
 
       <p className="archetype-card__desc">{archetype.description}</p>
 
+      {profileHref ? (
+        <a className="archetype-card__profile-link" href={profileHref}>
+          See your profile against the {analysis.levelLabel} benchmark
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
+          </svg>
+        </a>
+      ) : (
       <div className="archetype-card__scores">
         {SCORE_LABELS.map(({ key, label }) => {
           const score = archetype.scores[key];
@@ -71,6 +84,7 @@ export function AthleteArchetypeCard({ analysis }: AthleteArchetypeCardProps) {
           );
         })}
       </div>
+      )}
 
       {archetype.traits.length > 0 ? (
         <div className="archetype-card__traits">

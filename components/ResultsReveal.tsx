@@ -54,14 +54,21 @@ export function ResultsReveal({
         ) : null}
 
         <div className="results-reveal__finish">
-          <span>Projected finish</span>
-          <strong>
+          {/* finishSeconds is the sum of entered splits (no Roxzone), the
+              same "moving" time the Roxzone card shows, not a projection. */}
+          <span className="results-reveal__finish-label">Moving time</span>
+          {/* Shares a view-transition name with the report cockpit time, so
+              "View full report" morphs this number into the cockpit. */}
+          <strong className="results-reveal__finish-value">
             <CountUp
               value={analysis.finishSeconds}
               format={formatTime}
               durationMs={1100}
             />
           </strong>
+          {analysis.hasRoxzone ? (
+            <small className="results-reveal__finish-note">excl. Roxzone</small>
+          ) : null}
         </div>
 
         <div className="results-reveal__grid">
@@ -70,7 +77,12 @@ export function ResultsReveal({
               score={revealed ? readiness.overall : 0}
               label={readinessLabel(readiness.overall)}
               size={124}
+              variant="score"
             />
+            <p className="results-reveal__gauge-caption">
+              <span>Race readiness</span>
+              <strong>{readinessLabel(readiness.overall)}</strong>
+            </p>
           </div>
 
           <div className="results-reveal__panels">
@@ -100,6 +112,7 @@ export function ResultsReveal({
           className="btn btn--primary btn--cut btn--block btn--lg"
           type="button"
           onClick={onClose}
+          data-autofocus
         >
           View full report
         </button>

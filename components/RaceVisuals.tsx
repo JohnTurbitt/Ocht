@@ -3,6 +3,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type RefObject,
@@ -32,7 +33,14 @@ type RaceVisualProps = {
 type RaceFlowMapProps = RaceVisualProps & {
   openSegmentId?: string;
   openSignal?: number;
+  /** Play the race replay once, the first time the map scrolls into view. */
+  autoReplay?: boolean;
 };
+
+// Wall-clock length of a full replay, before leak segments slow it down.
+const REPLAY_DURATION_SECONDS = 12;
+// Leak segments play at this fraction of normal speed so they land with weight.
+const REPLAY_LEAK_SLOWDOWN = 0.55;
 
 type PremiumReportPosterProps = RaceVisualProps & {
   captureRef?: RefObject<HTMLDivElement | null>;
@@ -40,6 +48,7 @@ type PremiumReportPosterProps = RaceVisualProps & {
 
 type FlowChartSegment = RaceSegment & {
   actualElapsed: number;
+  targetElapsed: number;
   chartValue: number;
   cumulativeGapSeconds: number;
   displayTime: string;
@@ -65,6 +74,8 @@ function TrophyIcon() {
 }
 
 type FlowBarShapeProps = Partial<BarShapeProps> & {
+  /** Race clock in seconds while a replay is active; null shows the full map. */
+  replayTime: number | null;
   selectedSegmentId: string;
   onSegmentHover: (segmentId: string) => void;
   onSegmentSelect: (segmentId: string) => void;
@@ -218,6 +229,7 @@ function FlowBarShape({
   width,
   height,
   payload,
+  replayTime,
   selectedSegmentId,
   onSegmentHover,
   onSegmentSelect,
@@ -227,6 +239,43 @@ function FlowBarShape({
   const barY = Number(y ?? 0);
   const barWidth = Number(width ?? 0);
   const barHeight = Number(height ?? 0);
+
+  if (replayTime !== null && segment.actualSeconds > 0) {
+    const segmentStart = segment.actualElapsed - segment.actualSeconds;
+    const progress = Math.min(
+      1,
+      Math.max(0, (replayTime - segmentStart) / segment.actualSeconds),
+    );
+
+    if (progress <= 0) {
+      return <g className="race-flow-svg__bar race-flow-svg__bar--pending" />;
+    }
+
+    if (progress < 1) {
+      const runningWidth = Math.max(2, barWidth * progress);
+
+      return (
+        <g className="race-flow-svg__bar race-flow-svg__bar--running" aria-hidden="true">
+          <rect
+            className="race-flow-svg__running"
+            x={barX}
+            y={barY}
+            width={runningWidth}
+            height={barHeight}
+            rx={Math.min(8, runningWidth / 2)}
+          />
+          <text
+            className="race-flow-svg__time"
+            x={barX + runningWidth + 8}
+            y={barY + barHeight / 2 + 4}
+            textAnchor="start"
+          >
+            {formatTime(replayTime - segmentStart)}
+          </text>
+        </g>
+      );
+    }
+  }
   const isSelected = selectedSegmentId === segment.id;
   const lostRatio =
     segment.actualSeconds > 0
@@ -356,6 +405,7 @@ export function RaceFlowMap({
   distanceUnit = "km",
   openSegmentId = "",
   openSignal = 0,
+  autoReplay = false,
 }: RaceFlowMapProps) {
   const [compactChart, setCompactChart] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -377,6 +427,7 @@ export function RaceFlowMap({
       return {
         ...segment,
         actualElapsed,
+        targetElapsed,
         chartValue: segment.actualSeconds,
         cumulativeGapSeconds: Math.max(0, actualElapsed - targetElapsed),
         displayTime: formatTime(segment.actualSeconds),
@@ -476,13 +527,232 @@ export function RaceFlowMap({
     setModalOpen(true);
   }
 
+  // --- Race replay -------------------------------------------------------
+  // The replay is tied to the segments it started on, so new splits (live
+  // preview typing, a unit switch) drop back to the full map without an
+  // effect having to reset anything.
+  const raceTotal = cumulativeSegments.at(-1)?.actualElapsed ?? 0;
+  const targetTotal = cumulativeSegments.at(-1)?.targetElapsed ?? 0;
+  const [replay, setReplay] = useState<{
+    source: FlowChartSegment[];
+    time: number;
+    playing: boolean;
+  } | null>(null);
+  const activeReplay = replay?.source === cumulativeSegments ? replay : null;
+  const replayPlaying = Boolean(activeReplay?.playing);
+  const replayTimeRef = useRef(0);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const autoReplayedRef = useRef<FlowChartSegment[] | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(query.matches);
+    const handleChange = (event: MediaQueryListEvent) =>
+      setReducedMotion(event.matches);
+    query.addEventListener("change", handleChange);
+    return () => query.removeEventListener("change", handleChange);
+  }, []);
+
+  useEffect(() => {
+    if (!replayPlaying || raceTotal <= 0) {
+      return;
+    }
+
+    const rate = raceTotal / REPLAY_DURATION_SECONDS;
+    let frame = 0;
+    let last = performance.now();
+
+    function step(now: number) {
+      const current = cumulativeSegments.find(
+        (segment) => replayTimeRef.current < segment.actualElapsed,
+      );
+      const speed = current?.status === "leak" ? REPLAY_LEAK_SLOWDOWN : 1;
+      const next = Math.min(
+        raceTotal,
+        replayTimeRef.current + ((now - last) / 1000) * rate * speed,
+      );
+
+      last = now;
+      replayTimeRef.current = next;
+      setReplay({
+        source: cumulativeSegments,
+        time: next,
+        playing: next < raceTotal,
+      });
+
+      if (next < raceTotal) {
+        frame = window.requestAnimationFrame(step);
+      }
+    }
+
+    frame = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(frame);
+  }, [cumulativeSegments, raceTotal, replayPlaying]);
+
+  function startReplay() {
+    replayTimeRef.current = 0;
+    setReplay({ source: cumulativeSegments, time: 0, playing: true });
+  }
+
+  function toggleReplay() {
+    if (!activeReplay || activeReplay.time >= raceTotal) {
+      startReplay();
+      return;
+    }
+
+    setReplay({ ...activeReplay, playing: !activeReplay.playing });
+  }
+
+  function scrubReplay(value: number) {
+    replayTimeRef.current = value;
+    setReplay({ source: cumulativeSegments, time: value, playing: false });
+  }
+
+  useEffect(() => {
+    const chart = chartRef.current;
+
+    if (
+      !autoReplay ||
+      reducedMotion ||
+      !chart ||
+      raceTotal <= 0 ||
+      autoReplayedRef.current === cumulativeSegments
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          autoReplayedRef.current = cumulativeSegments;
+          observer.disconnect();
+          replayTimeRef.current = 0;
+          setReplay({ source: cumulativeSegments, time: 0, playing: true });
+        }
+      },
+      { threshold: 0.35 },
+    );
+
+    observer.observe(chart);
+    return () => observer.disconnect();
+  }, [autoReplay, cumulativeSegments, raceTotal, reducedMotion]);
+
+  const replayTime = activeReplay ? activeReplay.time : raceTotal;
+  const replaySegment =
+    replayTime < raceTotal
+      ? cumulativeSegments.find((segment) => replayTime < segment.actualElapsed)
+      : undefined;
+  let targetAtReplayTime = targetTotal;
+
+  if (replaySegment) {
+    const segmentStart = replaySegment.actualElapsed - replaySegment.actualSeconds;
+    const fraction =
+      replaySegment.actualSeconds > 0
+        ? (replayTime - segmentStart) / replaySegment.actualSeconds
+        : 0;
+    targetAtReplayTime =
+      replaySegment.targetElapsed -
+      replaySegment.targetSeconds +
+      fraction * replaySegment.targetSeconds;
+  }
+
+  const replayDelta = replayTime - targetAtReplayTime;
+  const replayLeaks = activeReplay
+    ? cumulativeSegments
+        .filter(
+          (segment) =>
+            segment.actualElapsed <= replayTime &&
+            segment.status !== "strong" &&
+            segment.leakSeconds >= 1,
+        )
+        .reverse()
+    : [];
+  const replayLabel = replayPlaying
+    ? "Pause"
+    : activeReplay && activeReplay.time < raceTotal
+      ? "Resume"
+      : "Replay race";
+  const replayPosition =
+    replayTime >= raceTotal
+      ? "Finished"
+      : replayTime <= 0
+        ? "Start line"
+        : replaySegment?.label ?? "";
+
   return (
     <div className="race-visual race-flow">
+      {raceTotal > 0 ? (
+        <div className="race-flow__replay">
+          {reducedMotion ? null : (
+            <button
+              className="btn btn--secondary btn--sm race-flow__play"
+              type="button"
+              onClick={toggleReplay}
+            >
+              <svg className="btn__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                {replayPlaying ? (
+                  <path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" />
+                ) : (
+                  <path d="M4 2.5v11l9-5.5z" />
+                )}
+              </svg>
+              {replayLabel}
+            </button>
+          )}
+          <div className="race-flow__clock">
+            <strong>{formatTime(replayTime)}</strong>
+            {targetTotal > 0 ? (
+              <span
+                className={
+                  replayDelta > 0.5
+                    ? "race-flow__delta race-flow__delta--behind"
+                    : "race-flow__delta race-flow__delta--ahead"
+                }
+              >
+                {replayDelta > 0.5 ? "+" : "−"}
+                {formatTime(Math.abs(replayDelta))} vs target
+              </span>
+            ) : null}
+            <span className="race-flow__position">{replayPosition}</span>
+          </div>
+          <input
+            className="race-flow__scrub"
+            type="range"
+            min={0}
+            max={Math.round(raceTotal)}
+            step={1}
+            value={Math.round(replayTime)}
+            onChange={(event) => scrubReplay(Number(event.target.value))}
+            aria-label="Scrub through the race"
+            aria-valuetext={`${formatTime(replayTime)}, ${replayPosition}`}
+          />
+        </div>
+      ) : null}
+      {activeReplay ? (
+        <ol className="race-flow__feed" aria-label="Leaks so far" aria-live="polite">
+          {replayLeaks.length === 0 ? (
+            <li className="race-flow__feed-empty">
+              Leaks show up here as the race reaches them.
+            </li>
+          ) : (
+            replayLeaks.map((segment) => (
+              <li
+                className={`race-flow__leak race-flow__leak--${segment.status}`}
+                key={segment.id}
+              >
+                <strong>{segment.label}</strong>
+                <span>+{formatTime(segment.leakSeconds)}</span>
+              </li>
+            ))
+          )}
+        </ol>
+      ) : null}
       <div className="race-flow__header">
         <span>Segment</span>
         <span>Split duration</span>
       </div>
-      <div className="race-flow__chart" aria-label="Race flow map">
+      <div className="race-flow__chart" aria-label="Race flow map" ref={chartRef}>
         <ResponsiveContainer width="100%" height={chartHeight}>
           <BarChart
             layout="vertical"
@@ -528,8 +798,12 @@ export function RaceFlowMap({
             <Bar
               dataKey="chartValue"
               maxBarSize={compactChart ? 28 : 44}
+              // The replay re-renders every frame; Recharts' own entry
+              // animation would restart on each one and pin the bars near 0.
+              isAnimationActive={!activeReplay}
               shape={
                 <FlowBarShape
+                  replayTime={activeReplay ? activeReplay.time : null}
                   selectedSegmentId={selectedSegment?.id ?? ""}
                   onSegmentHover={setSelectedSegmentId}
                   onSegmentSelect={selectSegment}

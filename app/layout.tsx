@@ -32,6 +32,9 @@ const themeScript = `
 (function () {
   try {
     var theme = localStorage.getItem("ocht.theme") || localStorage.getItem("reprun.theme");
+    if (theme === "system") {
+      theme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
     if (theme !== "light" && theme !== "dark") {
       theme = "dark";
     }

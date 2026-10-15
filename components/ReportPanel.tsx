@@ -1,12 +1,12 @@
 ﻿import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Analysis, formatTime, tierFor } from "@/lib/analysis";
+import { Analysis, formatTime } from "@/lib/analysis";
 import { trackEvent } from "@/lib/analytics";
 import { SavedReport } from "@/lib/reportStorage";
 import { buildPRMap } from "@/lib/prUtils";
 import { PREMIUM_SELF_SERVE_ENABLED } from "@/lib/featureFlags";
-import { calculateRaceReadiness, readinessLabel } from "@/lib/readiness";
+import { buildPlaybook, buildSplitPlan } from "@/lib/playbook";
 import {
   TrainingContext,
   buildRunningDiagnosis,
@@ -22,13 +22,18 @@ import { AthleteArchetypeCard } from "./AthleteArchetypeCard";
 import { FitnessInsights } from "./FitnessInsights";
 import { RaceBlueprint } from "./RaceBlueprint";
 import { CalculationExplainer } from "./CalculationExplainer";
-import { CountUp } from "./CountUp";
 import { Hint } from "./Hint";
 import { OctagonSpinner } from "./OctagonSpinner";
 import { PremiumBadge } from "./PremiumBadge";
+import { NextRacePlan, PaceDecayCurve, Playbook, StationIndex } from "./PremiumInsights";
+import { ReadinessProfile } from "./ReadinessProfile";
 import { RoxzoneCard } from "./RoxzoneCard";
-import { ScoreGauge } from "./ScoreGauge";
-import { ShareArchetypeCard, ShareFinishCard, ShareStoryCard } from "./ShareCards";
+import {
+  POSTER_SIZES,
+  RacePoster,
+  type PosterHeadline,
+  type PosterSize,
+} from "./ShareCards";
 import { TargetSimulator } from "./TargetSimulator";
 
 // The race charts pull in Recharts; split them out so the workspace's first
@@ -36,10 +41,6 @@ import { TargetSimulator } from "./TargetSimulator";
 const chartPlaceholder = () => <div className="chart-placeholder" aria-hidden="true" />;
 const RaceFlowMap = dynamic(
   () => import("./RaceVisuals").then((mod) => mod.RaceFlowMap),
-  { loading: chartPlaceholder },
-);
-const RaceStory = dynamic(
-  () => import("./RaceVisuals").then((mod) => mod.RaceStory),
   { loading: chartPlaceholder },
 );
 
@@ -96,22 +97,6 @@ function ReportSection({
   );
 }
 
-function TrainingPriority({ priority }: { priority: string }) {
-  const [focus, ...detailParts] = priority.split(": ");
-  const detail = detailParts.join(": ");
-
-  if (!detail) {
-    return <li>{priority}</li>;
-  }
-
-  return (
-    <li className="training-priority">
-      <strong className="training-priority__focus">{focus}</strong>
-      <span>{detail}</span>
-    </li>
-  );
-}
-
 function describeGoodGap(gapSeconds: number) {
   if (gapSeconds <= 0) {
     return "Ahead of benchmark";
@@ -124,33 +109,14 @@ function describeGoodGap(gapSeconds: number) {
   return "Closest benchmark match";
 }
 
-function ReadinessMetric({
-  label,
-  score,
-  detail,
-}: {
-  label: string;
-  score: number;
-  detail: string;
-}) {
-  return (
-    <span>
-      {label}
-      <strong>
-        <CountUp value={score} />
-        <small>/100</small>
-      </strong>
-      <em>{detail}</em>
-    </span>
-  );
-}
-
-const SHARE_TEMPLATES = ["finish", "archetype", "story"] as const;
-const SHARE_LABELS: Record<typeof SHARE_TEMPLATES[number], string> = {
-  finish: "Finish card",
-  archetype: "Archetype",
-  story: "Story card",
-};
+const POSTER_HEADLINES: { id: PosterHeadline; label: string }[] = [
+  { id: "finish", label: "Finish time" },
+  { id: "gap", label: "Vs target" },
+  { id: "leak", label: "Biggest leak" },
+  { id: "archetype", label: "Archetype" },
+  { id: "pbs", label: "Personal bests" },
+];
+const POSTER_SIZE_ORDER: PosterSize[] = ["story", "post", "square"];
 
 export function ReportPanel({
   analysis,
@@ -169,15 +135,15 @@ export function ReportPanel({
 }: ReportPanelProps) {
   const reportCaptureRef = useRef<HTMLElement>(null);
   const jumpNavRef = useRef<HTMLElement>(null);
-  const shareFinishRef = useRef<HTMLDivElement>(null);
-  const shareArchetypeRef = useRef<HTMLDivElement>(null);
-  const shareStoryRef = useRef<HTMLDivElement>(null);
+  const posterRef = useRef<HTMLDivElement>(null);
   const [generatedDate, setGeneratedDate] = useState("");
   const [exportMessage, setExportMessage] = useState("");
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [shareTemplate, setShareTemplate] = useState<"finish" | "archetype" | "story">(
-    "finish",
-  );
+  const [posterHeadline, setPosterHeadline] = useState<PosterHeadline>("finish");
+  const [posterSize, setPosterSize] = useState<PosterSize>("post");
+  // The photo is an in-browser object URL only; it is never uploaded.
+  const [posterPhoto, setPosterPhoto] = useState<{ url: string; name: string } | null>(null);
+  const [posterShow, setPosterShow] = useState({ athlete: true, wave: true, stats: true });
   const [flowModalRequest, setFlowModalRequest] = useState({
     segmentId: "",
     signal: 0,
@@ -221,7 +187,11 @@ export function ReportPanel({
   const strongSegments = analysis.raceSegments.filter(
     (segment) => segment.status === "strong",
   );
-  const readiness = calculateRaceReadiness(analysis);
+  const splitPlan = useMemo(() => buildSplitPlan(analysis), [analysis]);
+  const playbookWeeks = useMemo(
+    () => buildPlaybook(analysis, splitPlan),
+    [analysis, splitPlan],
+  );
   const runningDiagnosis = buildRunningDiagnosis(analysis, trainingContext);
 
   const averageRunPace = formatPaceForUnit(
@@ -361,11 +331,32 @@ export function ReportPanel({
     nav.scrollBy({ left: delta, behavior: "smooth" });
   }, [activeSection]);
 
-  const activeShareRef =
-    shareTemplate === "finish" ? shareFinishRef :
-    shareTemplate === "story" ? shareStoryRef :
-    shareArchetypeRef;
-  const shareIdx = SHARE_TEMPLATES.indexOf(shareTemplate);
+  const activeShareRef = posterRef;
+  const shareTemplate = `${posterHeadline}-${posterSize}`;
+  const posterPbs = prRows
+    .filter((row) => row.isNew)
+    .map((row) => ({ label: row.label, time: row.time }));
+  const headlineUnavailable = (id: PosterHeadline) =>
+    (id === "gap" && analysis.targetSeconds <= 0) ||
+    (id === "pbs" && posterPbs.length === 0);
+  // Fall back to the finish poster if the chosen headline has no data.
+  const activeHeadline = headlineUnavailable(posterHeadline) ? "finish" : posterHeadline;
+
+  // Free the previous photo's object URL when it changes or the panel unmounts.
+  useEffect(() => {
+    const url = posterPhoto?.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [posterPhoto]);
+
+  function choosePosterPhoto(file: File | undefined) {
+    if (!file || !file.type.startsWith("image/")) {
+      return;
+    }
+    setPosterPhoto({ url: URL.createObjectURL(file), name: file.name });
+    trackEvent("share_poster_photo_added");
+  }
 
   async function createCardBlob(targetRef: RefObject<HTMLDivElement | null>) {
     if (!targetRef.current) {
@@ -373,10 +364,12 @@ export function ReportPanel({
     }
 
     // Loaded on demand: only athletes who export a card pay for the library.
+    // The poster renders at real export size, so pixelRatio 1 gives exactly
+    // 1080x1920 / 1080x1350 / 1080x1080.
     const { toBlob } = await import("html-to-image");
     return toBlob(targetRef.current, {
       cacheBust: true,
-      pixelRatio: 2,
+      pixelRatio: 1,
     });
   }
 
@@ -567,12 +560,15 @@ export function ReportPanel({
 
       <div id="report-profile" className="report-scroll-anchor">
         <div className="archetype-hero">
-          <AthleteArchetypeCard analysis={analysis} />
+          {/* The report's readiness radar is the single place for profile
+              scores, so the archetype card links there instead of repeating
+              its own (differently calculated) bars. */}
+          <AthleteArchetypeCard analysis={analysis} profileHref="#report-readiness" />
           <button
             type="button"
             className="archetype-hero__share"
             onClick={() => {
-              setShareTemplate("archetype");
+              setPosterHeadline("archetype");
               setShareModalOpen(true);
               trackEvent("share_options_opened");
             }}
@@ -598,6 +594,7 @@ export function ReportPanel({
             distanceUnit={distanceUnit}
             openSegmentId={flowModalRequest.segmentId}
             openSignal={flowModalRequest.signal}
+            autoReplay={hasGeneratedReport}
           />
         </ReportSection>
       </div>
@@ -667,54 +664,7 @@ export function ReportPanel({
 
       <div id="report-readiness" className="report-scroll-anchor">
         <ReportSection title="Readiness" defaultOpen>
-          <div className="readiness-card">
-            <div className="readiness-card__score">
-              <ScoreGauge
-                score={readiness.overall}
-                label={readinessLabel(readiness.overall)}
-              />
-            </div>
-            <div className="readiness-card__body">
-              <h3>
-                What your{" "}
-                <Hint enabled={showHints} hint="readiness" term="readiness score" />{" "}
-                means
-              </h3>
-              <p>
-                A single 0-100 read on how race-ready this profile looks. It blends
-                run pacing control, station times vs the benchmark, late-race
-                durability and how realistic your target is. Each metric below is
-                also out of 100; higher is closer to race-ready.
-              </p>
-              <div className="readiness-card__grid">
-                <ReadinessMetric
-                  label="Run control"
-                  score={readiness.runControl}
-                  detail="split variation"
-                />
-                <ReadinessMetric
-                  label="Station control"
-                  score={readiness.stationControl}
-                  detail="benchmark gap"
-                />
-                <ReadinessMetric
-                  label="Durability"
-                  score={readiness.durability}
-                  detail="late-race fade"
-                />
-                <ReadinessMetric
-                  label="Target realism"
-                  score={readiness.targetRealism}
-                  detail="required gain"
-                />
-                <ReadinessMetric
-                  label="Execution base"
-                  score={readiness.executionBase}
-                  detail="protected splits"
-                />
-              </div>
-            </div>
-          </div>
+          <ReadinessProfile analysis={analysis} showHints={showHints} />
         </ReportSection>
       </div>
 
@@ -853,14 +803,14 @@ export function ReportPanel({
               Unlock Ocht premium <PremiumBadge />
             </h3>
             <p>
-              Ocht premium includes the full leak list, four-week focus,
-              heatmap, race story, report poster, target simulator, print view,
-              and calculation breakdown.
+              Ocht premium turns this report into a plan: where your pace
+              fades, how every station compares with the benchmark, the splits
+              to race next time and four weeks of sessions to get there.
             </p>
             <ul className="paywall__features">
-              <li>Target simulator, four-week plan and full leak list</li>
-              <li>Detailed race flow map and calculation breakdown</li>
-              <li>Share images, print view and coach summary</li>
+              <li>Next-race split plan you can race in the Live tracker</li>
+              <li>Pace decay curve and station index against your level</li>
+              <li>Four-week playbook, target simulator and calculation breakdown</li>
             </ul>
           </div>
           {PREMIUM_SELF_SERVE_ENABLED ? (
@@ -902,35 +852,20 @@ export function ReportPanel({
             <TargetSimulator key={analysis.finishSeconds} stations={stationSliders} />
           </ReportSection>
 
-          <ReportSection title="Training priorities" defaultOpen premium>
-            <ol>
-              {analysis.priorities.map((priority) => (
-                <TrainingPriority key={priority} priority={priority} />
-              ))}
-            </ol>
+          <ReportSection title="Pace decay" defaultOpen premium>
+            <PaceDecayCurve analysis={analysis} />
           </ReportSection>
 
-          <ReportSection title="Four-week focus" premium>
-            <div className="training-plan">
-              {analysis.trainingPlan.map((week) => (
-                <article className="training-week" key={week.week}>
-                  <div className="training-week__header">
-                    <span>Week {week.week}</span>
-                    <h4>{week.focus}</h4>
-                  </div>
-                  <ul>
-                    {week.sessions.map((session) => (
-                      <li key={session}>{session}</li>
-                    ))}
-                  </ul>
-                  <p>{week.target}</p>
-                </article>
-              ))}
-            </div>
+          <ReportSection title="Station index" defaultOpen premium>
+            <StationIndex analysis={analysis} />
           </ReportSection>
 
-          <ReportSection title="Race story" premium>
-            <RaceStory analysis={analysis} />
+          <ReportSection title="Next-race plan" defaultOpen premium>
+            <NextRacePlan analysis={analysis} plan={splitPlan} />
+          </ReportSection>
+
+          <ReportSection title="Four-week playbook" defaultOpen premium>
+            <Playbook weeks={playbookWeeks} />
           </ReportSection>
 
           <ReportSection title="Calculation breakdown" premium>
@@ -970,82 +905,154 @@ export function ReportPanel({
               </button>
             </header>
 
-            <div className="share-studio__carousel">
-              <button
-                className="share-studio__arrow"
-                type="button"
-                onClick={() => setShareTemplate(SHARE_TEMPLATES[(shareIdx + 2) % 3])}
-                aria-label="Previous card"
-              >
-                ‹
-              </button>
-              <div className="share-studio__carousel-viewport">
+            <div className="poster-studio">
+              <div className="poster-studio__stage">
                 <div
-                  className="share-studio__carousel-track"
-                  style={{ transform: `translateX(-${(shareIdx * 100) / 3}%)` }}
+                  className={`poster-studio__frame poster-studio__frame--${posterSize}`}
+                  style={{ aspectRatio: `1080 / ${POSTER_SIZES[posterSize].height}` }}
                 >
-                  <div className="share-studio__carousel-slide">
-                    <div className="share-studio__frame">
-                      <div className="share-studio__scale">
-                        <ShareFinishCard
-                          analysis={analysis}
-                          generatedDate={generatedDate}
-                          athleteName={athleteName}
-                          avatarColor={avatarColor}
-                          avatarIcon={avatarIcon}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="share-studio__carousel-slide">
-                    <div className="share-studio__frame">
-                      <div className="share-studio__scale">
-                        <ShareArchetypeCard
-                          analysis={analysis}
-                          generatedDate={generatedDate}
-                          athleteName={athleteName}
-                          avatarColor={avatarColor}
-                          avatarIcon={avatarIcon}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="share-studio__carousel-slide">
-                    <div className="share-studio__frame">
-                      <div className="share-studio__scale">
-                        <ShareStoryCard
-                          score={readiness.overall}
-                          tierLabel={tierFor(readiness.overall).label}
-                          athleteName={athleteName}
-                          eventDate={generatedDate}
-                          prRows={prRows}
-                        />
-                      </div>
-                    </div>
+                  <div
+                    className="poster-studio__scale"
+                    style={{ height: POSTER_SIZES[posterSize].height }}
+                  >
+                    <RacePoster
+                      analysis={analysis}
+                      headline={activeHeadline}
+                      size={posterSize}
+                      generatedDate={generatedDate}
+                      athleteName={athleteName}
+                      avatarColor={avatarColor}
+                      avatarIcon={avatarIcon}
+                      photoUrl={posterPhoto?.url}
+                      showAthlete={posterShow.athlete}
+                      showWave={posterShow.wave}
+                      showStats={posterShow.stats}
+                      pbs={posterPbs}
+                    />
                   </div>
                 </div>
               </div>
-              <button
-                className="share-studio__arrow"
-                type="button"
-                onClick={() => setShareTemplate(SHARE_TEMPLATES[(shareIdx + 1) % 3])}
-                aria-label="Next card"
-              >
-                ›
-              </button>
-            </div>
-            <div className="share-studio__carousel-footer">
-              <span className="share-studio__card-label">{SHARE_LABELS[shareTemplate]}</span>
-              <div className="share-studio__dots">
-                {SHARE_TEMPLATES.map((t, i) => (
-                  <button
-                    key={t}
-                    type="button"
-                    className={`share-studio__dot${i === shareIdx ? " share-studio__dot--active" : ""}`}
-                    onClick={() => setShareTemplate(t)}
-                    aria-label={SHARE_LABELS[t]}
-                  />
-                ))}
+
+              <div className="poster-studio__controls">
+                <div className="poster-studio__group">
+                  <span className="poster-studio__label" id="poster-lead-label">
+                    Lead with
+                  </span>
+                  <div
+                    className="poster-studio__options"
+                    role="radiogroup"
+                    aria-labelledby="poster-lead-label"
+                  >
+                    {POSTER_HEADLINES.map((option) => {
+                      const unavailable = headlineUnavailable(option.id);
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={activeHeadline === option.id}
+                          className="poster-studio__option"
+                          disabled={unavailable}
+                          title={
+                            unavailable
+                              ? option.id === "gap"
+                                ? "Add a target time to use this"
+                                : "No personal bests in this race"
+                              : undefined
+                          }
+                          onClick={() => setPosterHeadline(option.id)}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="poster-studio__group">
+                  <span className="poster-studio__label" id="poster-size-label">
+                    Size
+                  </span>
+                  <div
+                    className="poster-studio__sizes"
+                    role="radiogroup"
+                    aria-labelledby="poster-size-label"
+                  >
+                    {POSTER_SIZE_ORDER.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        role="radio"
+                        aria-checked={posterSize === size}
+                        className={`poster-studio__size poster-studio__size--${size}`}
+                        onClick={() => setPosterSize(size)}
+                      >
+                        <i aria-hidden="true" />
+                        <b>{POSTER_SIZES[size].label}</b>
+                        <small>1080×{POSTER_SIZES[size].height}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="poster-studio__group">
+                  <span className="poster-studio__label">Background photo</span>
+                  {posterPhoto ? (
+                    <div className="poster-studio__thumb">
+                      <img src={posterPhoto.url} alt="" />
+                      <span>{posterPhoto.name}</span>
+                      <button
+                        type="button"
+                        className="poster-studio__remove"
+                        onClick={() => setPosterPhoto(null)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <label
+                      className="poster-studio__drop"
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        choosePosterPhoto(event.dataTransfer.files[0]);
+                      }}
+                    >
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(event) => choosePosterPhoto(event.target.files?.[0])}
+                      />
+                      <b>Add a race photo</b>
+                      <span>Stays on your device. Never uploaded.</span>
+                    </label>
+                  )}
+                </div>
+
+                <div className="poster-studio__group">
+                  <span className="poster-studio__label">On the poster</span>
+                  {(
+                    [
+                      ["athlete", "Your name and avatar"],
+                      ["wave", "Race waveform"],
+                      ["stats", "Stat strip"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <div className="poster-studio__toggle" key={key}>
+                      <span id={`poster-toggle-${key}`}>{label}</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={posterShow[key]}
+                        aria-labelledby={`poster-toggle-${key}`}
+                        className="poster-studio__switch"
+                        onClick={() =>
+                          setPosterShow((current) => ({ ...current, [key]: !current[key] }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1116,29 +1123,20 @@ export function ReportPanel({
       ) : null}
       {fullReportUnlocked ? (
         <div className="share-capture" aria-hidden="true">
-          <ShareFinishCard
+          <RacePoster
             analysis={analysis}
+            headline={activeHeadline}
+            size={posterSize}
             generatedDate={generatedDate}
             athleteName={athleteName}
             avatarColor={avatarColor}
             avatarIcon={avatarIcon}
-            captureRef={shareFinishRef}
-          />
-          <ShareArchetypeCard
-            analysis={analysis}
-            generatedDate={generatedDate}
-            athleteName={athleteName}
-            avatarColor={avatarColor}
-            avatarIcon={avatarIcon}
-            captureRef={shareArchetypeRef}
-          />
-          <ShareStoryCard
-            score={readiness.overall}
-            tierLabel={tierFor(readiness.overall).label}
-            athleteName={athleteName}
-            eventDate={generatedDate}
-            prRows={prRows}
-            captureRef={shareStoryRef}
+            photoUrl={posterPhoto?.url}
+            showAthlete={posterShow.athlete}
+            showWave={posterShow.wave}
+            showStats={posterShow.stats}
+            pbs={posterPbs}
+            captureRef={posterRef}
           />
         </div>
       ) : null}

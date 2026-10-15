@@ -9,6 +9,8 @@ import {
   readAvatarIcon,
   readPreferredDistanceUnit,
   readPreferredTheme,
+  readThemePreference,
+  resolveTheme,
 } from "./preferences";
 
 function makeStorage() {
@@ -57,6 +59,20 @@ describe("theme preference", () => {
   it("prefers a saved theme over the default", () => {
     persistTheme("light");
     expect(readPreferredTheme()).toBe("light");
+  });
+
+  it("keeps a saved system preference and resolves it from the device", () => {
+    persistTheme("system");
+    expect(readThemePreference()).toBe("system");
+
+    // The stub answers every media query with `prefersDark`; the resolver asks
+    // "(prefers-color-scheme: light)", so true here means a light device.
+    prefersDark = true;
+    expect(readPreferredTheme()).toBe("light");
+    expect(resolveTheme("system")).toBe("light");
+
+    prefersDark = false;
+    expect(readPreferredTheme()).toBe("dark");
   });
 });
 

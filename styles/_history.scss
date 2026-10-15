@@ -99,7 +99,7 @@
 }
 
 .progress-stat--pb {
-  border-left: 3px solid var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
   background:
     linear-gradient(135deg, var(--accent-soft), transparent 60%),
     var(--surface);
@@ -336,7 +336,7 @@
 }
 
 .history-progression__note {
-  border-left: 5px solid var(--teal);
+  border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--line));
   border-radius: 8px;
   padding: 12px;
   background: var(--panel);
@@ -420,7 +420,7 @@
 
 .history-compare__panel p {
   grid-column: 1 / -1;
-  border-left: 5px solid var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
   border-radius: 8px;
   padding: 12px;
   background: var(--panel);
@@ -540,7 +540,7 @@
 }
 
 .personal-records__card--run {
-  border-left: 3px solid var(--lime);
+  border: 1px solid color-mix(in srgb, var(--lime) 45%, var(--line));
 }
 
 .personal-records__label {
@@ -561,4 +561,17 @@
   font-size: 0.75rem;
   color: var(--muted);
   font-style: normal;
+}
+
+// Deleting is reversible (undo toast) but still the least-wanted action on a
+// card, so it reads as a quiet text button beside "Load report".
+.history-card__actions .history-card__delete {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.history-card__actions .history-card__delete:hover {
+  border-color: var(--line);
+  color: var(--red);
 }

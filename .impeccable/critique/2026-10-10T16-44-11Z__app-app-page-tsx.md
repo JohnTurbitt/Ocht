@@ -10,6 +10,7 @@ target_fingerprint: "sha256:de70810d8c7de2ca59286733bfd7086369192e9a7f854b2ddc16
 target_path: "C:\\Users\\johnt\\Documents\\Ocht\\app\\app\\page.tsx"
 timestamp: 2026-10-10T16-44-11Z
 slug: app-app-page-tsx
+closed: true
 ---
 Method: dual-agent (A: design review, live 375/1440 · B: detector + browser overlay)
 Note: run #1 (25/40) was source-only; this run reviewed the live app across many more states, so scores are not like-for-like.

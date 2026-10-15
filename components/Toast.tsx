@@ -5,6 +5,8 @@ export type ToastMessage = {
   title: string;
   message: string;
   tone: ToastTone;
+  // Optional inline action, e.g. Undo after a delete.
+  action?: { label: string; onAction: () => void };
 };
 
 type ToastProps = {
@@ -47,6 +49,15 @@ export function Toast({ toast, onDismiss }: ToastProps) {
           <div className="toast__body">
             <strong>{toast.title}</strong>
             <p>{toast.message}</p>
+            {toast.action ? (
+              <button
+                className="toast__action"
+                type="button"
+                onClick={toast.action.onAction}
+              >
+                {toast.action.label}
+              </button>
+            ) : null}
           </div>
           <button
             className="toast__close modal-close"

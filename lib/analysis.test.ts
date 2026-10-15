@@ -24,6 +24,13 @@ describe("time helpers", () => {
     expect(parseTime("5:30")).toBe(330);
   });
 
+  // Saved reports and partial live sessions can be missing a split; a missing
+  // value is an unknown split (0), not a crash when the report is opened.
+  it("treats a missing split as 0 instead of throwing", () => {
+    expect(parseTime(undefined)).toBe(0);
+    expect(parseTime("")).toBe(0);
+  });
+
   it("formats seconds into race time", () => {
     expect(formatTime(5100)).toBe("1:25:00");
   });

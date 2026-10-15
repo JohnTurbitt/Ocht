@@ -29,7 +29,7 @@ const FLAT_MIN_PLAUSIBLE_SECONDS = 12;
 const RUN_FLOOR_PACE_RATIO = 0.5;
 const STATION_FLOOR_RATIO = 0.5;
 
-function minPlausibleRunSeconds(raceFormat: RaceFormat): number {
+export function minPlausibleRunSeconds(raceFormat: RaceFormat): number {
   const { runDistanceKm } = getRaceFormatOption(raceFormat);
 
   if (runDistanceKm == null) {
@@ -42,7 +42,7 @@ function minPlausibleRunSeconds(raceFormat: RaceFormat): number {
   );
 }
 
-function minPlausibleStationSeconds(
+export function minPlausibleStationSeconds(
   station: Station,
   raceFormat: RaceFormat,
 ): number {

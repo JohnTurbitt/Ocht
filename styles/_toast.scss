@@ -82,6 +82,19 @@
   line-height: 1.45;
 }
 
+.toast__action {
+  width: auto;
+  min-height: 44px;
+  margin: 4px 0 -10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .toast__close {
   width: 44px;
   min-width: 44px;

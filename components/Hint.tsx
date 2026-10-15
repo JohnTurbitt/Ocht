@@ -13,7 +13,7 @@ const hints: Record<HintKey, string> = {
   benchmark:
     "A comparison time for your selected athlete level. Faster than the benchmark means this area is already strong.",
   readiness:
-    "A single 0-100 read on how race-ready this profile looks. It blends your run pacing control, station times vs the benchmark, late-race durability (fade) and how realistic your target is. Higher means closer to race-ready.",
+    "A 0-100 read of this race against the benchmark for your athlete level: run pace, station times, late-race fade, pacing consistency and Roxzone when you add your official finish. 70 means on par with the benchmark. Your target time does not change it.",
   compromisedRun:
     "A run done straight after station or strength work, such as sled work, rowing, carries, lunges, wall balls or a station circuit.",
   gain: "The amount of time you could save if this part of the race improves.",

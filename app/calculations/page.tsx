@@ -53,8 +53,15 @@ export default function CalculationsPage() {
 
       <h2>Readiness Score</h2>
       <p>
-        Readiness scores are out of 100. Higher means the race profile is closer
-        to target, more repeatable or better protected against late-race fade.
+        Readiness compares the race with the benchmark for your selected athlete
+        level. Each area is scored out of 100, where 70 means on par with the
+        benchmark: run engine (average run vs benchmark run pace), stations
+        (total station time vs the station benchmarks), durability (second-half
+        run fade against a typical 5%), pacing (run-to-run variation against a
+        typical 3%) and, when you add your official finish, Roxzone (transition
+        share against a typical 8%). The overall score is the average of those
+        areas. Your target time is not part of the score; the target check
+        shows separately how much of your target gap your top leaks can cover.
         The score is a planning signal, not a medical or fitness diagnosis.
       </p>
 
@@ -66,7 +73,7 @@ export default function CalculationsPage() {
       </p>
 
       <p className="legal-page__note">
-        Calculation model version: beta-2026-05. This page should be updated
+        Calculation model version: beta-2026-10. This page should be updated
         when benchmark tables or scoring weights change.
       </p>
     </main>

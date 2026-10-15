@@ -14,6 +14,10 @@ type LiveConfirmModalProps = {
   onPrimary: () => void;
   secondaryLabel: string;
   onSecondary: () => void;
+  // Optional non-destructive middle choice (e.g. "Save laps & leave"), shown
+  // between the safe primary and the destructive secondary.
+  neutralLabel?: string;
+  onNeutral?: () => void;
 };
 
 export function LiveConfirmModal({
@@ -23,6 +27,8 @@ export function LiveConfirmModal({
   onPrimary,
   secondaryLabel,
   onSecondary,
+  neutralLabel,
+  onNeutral,
 }: LiveConfirmModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   // Escape takes the primary action, which is always the safe/keep option.
@@ -48,6 +54,15 @@ export function LiveConfirmModal({
           >
             {primaryLabel}
           </button>
+          {neutralLabel && onNeutral ? (
+            <button
+              type="button"
+              className="live-confirm__neutral"
+              onClick={onNeutral}
+            >
+              {neutralLabel}
+            </button>
+          ) : null}
           <button
             type="button"
             className="live-confirm__secondary"

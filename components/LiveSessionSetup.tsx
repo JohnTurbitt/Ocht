@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Level, levelLabels } from "@/lib/analysis";
 import { LiveSessionFormat } from "@/lib/liveSession";
 import { raceFormatOptions } from "@/lib/raceFormats";
@@ -16,6 +16,28 @@ export function LiveSessionSetup({ onStart, onCancel }: LiveSessionSetupProps) {
   const [level, setLevel] = useState<Level>("competitive");
   const [targetTime, setTargetTime] = useState("");
   const [targetTimeError, setTargetTimeError] = useState("");
+
+  // A report's next-race plan links here with ?format=&level=&target= so the
+  // plan's finish time carries straight into race day. Read after mount so
+  // the prerendered markup matches the first client render.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const format = params.get("format");
+    const nextLevel = params.get("level");
+    const target = params.get("target");
+
+    if (format && raceFormatOptions.some((option) => option.id === format)) {
+      setRaceFormat(format as LiveSessionFormat);
+    }
+
+    if (nextLevel && nextLevel in levelLabels) {
+      setLevel(nextLevel as Level);
+    }
+
+    if (target && isValidTime(target)) {
+      setTargetTime(target);
+    }
+  }, []);
 
   function handleStart() {
     if (!isValidTime(targetTime)) {
