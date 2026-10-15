@@ -23,6 +23,13 @@ import { CustomTemplate } from "@/lib/customTemplates";
 import { RaceFormat, raceFormatOptions } from "@/lib/raceFormats";
 import { TrainingContext, TrainingTrend } from "@/lib/trainingContext";
 import { maskTimeInput, normalizeTimeInput } from "@/lib/validation";
+import {
+  RaceDivision,
+  RaceEventDraft,
+  raceDivisionLabels,
+  seriesForFormat,
+  suggestedEventNames,
+} from "@/lib/raceEvent";
 
 type SplitFormProps = {
   raceFormat: RaceFormat;
@@ -32,6 +39,7 @@ type SplitFormProps = {
   goal: string;
   targetTime: string;
   officialFinishTime: string;
+  officialRace: RaceEventDraft;
   level: Level;
   runs: string[];
   stationDefinitions: Station[];
@@ -56,6 +64,7 @@ type SplitFormProps = {
   onGoalChange: (value: string) => void;
   onTargetTimeChange: (value: string) => void;
   onOfficialFinishChange: (value: string) => void;
+  onOfficialRaceChange: (value: RaceEventDraft) => void;
   onLevelChange: (value: Level) => void;
   onRunChange: (index: number, value: string) => void;
   onStationChange: (key: StationKey, value: string) => void;
@@ -119,6 +128,7 @@ export function SplitForm({
   goal,
   targetTime,
   officialFinishTime,
+  officialRace,
   level,
   runs,
   stationDefinitions,
@@ -142,6 +152,7 @@ export function SplitForm({
   onGoalChange,
   onTargetTimeChange,
   onOfficialFinishChange,
+  onOfficialRaceChange,
   onLevelChange,
   onRunChange,
   onStationChange,
@@ -152,6 +163,7 @@ export function SplitForm({
   onSubmit,
 }: SplitFormProps) {
   const isCustom = raceFormat === "custom";
+  const officialSeries = seriesForFormat(raceFormat);
 
   const pickerRef = useRef<HTMLDivElement>(null);
   const pickerWrapRef = useRef<HTMLDivElement>(null);
@@ -609,6 +621,85 @@ export function SplitForm({
               </small>
             </label>
           </div>
+
+          {officialSeries ? (
+            <div className="official-race">
+              <label className="official-race__toggle">
+                <input
+                  type="checkbox"
+                  checked={officialRace.enabled}
+                  onChange={(event) =>
+                    onOfficialRaceChange({ ...officialRace, enabled: event.target.checked })
+                  }
+                />
+                <span>
+                  <strong>Official race</strong>
+                  <small>
+                    This was an official {officialSeries} event. It stitches a patch for your
+                    panel in Records.
+                  </small>
+                </span>
+              </label>
+              {officialRace.enabled ? (
+                <div className="official-race__fields">
+                  <label className="field">
+                    <span>Event</span>
+                    <input
+                      value={officialRace.name}
+                      onChange={(event) =>
+                        onOfficialRaceChange({ ...officialRace, name: event.target.value })
+                      }
+                      list="official-race-events"
+                      maxLength={40}
+                      placeholder="Dublin"
+                      aria-invalid={Boolean(fieldErrors.officialRace)}
+                      aria-describedby={fieldErrors.officialRace ? "split-err-official" : undefined}
+                    />
+                    <datalist id="official-race-events">
+                      {suggestedEventNames(officialSeries).map((name) => (
+                        <option key={name} value={name} />
+                      ))}
+                    </datalist>
+                  </label>
+                  <label className="field">
+                    <span>Race date</span>
+                    <input
+                      type="date"
+                      value={officialRace.date}
+                      max={new Date().toISOString().slice(0, 10)}
+                      onChange={(event) =>
+                        onOfficialRaceChange({ ...officialRace, date: event.target.value })
+                      }
+                      aria-invalid={Boolean(fieldErrors.officialRace)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Division</span>
+                    <select
+                      value={officialRace.division}
+                      onChange={(event) =>
+                        onOfficialRaceChange({
+                          ...officialRace,
+                          division: event.target.value as RaceDivision,
+                        })
+                      }
+                    >
+                      {Object.entries(raceDivisionLabels).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              ) : null}
+              {officialRace.enabled && fieldErrors.officialRace ? (
+                <small className="field-error" id="split-err-official">
+                  {fieldErrors.officialRace}
+                </small>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </section>
 

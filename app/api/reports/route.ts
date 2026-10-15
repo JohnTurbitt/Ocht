@@ -21,6 +21,7 @@ import {
   sanitizeTrainingContext,
 } from "@/lib/trainingContext";
 import { validateReportInput } from "@/lib/validation";
+import { RaceEvent, sanitizeRaceEvent, seriesForFormat } from "@/lib/raceEvent";
 
 const levels: Level[] = ["starter", "competitive", "elite"];
 
@@ -41,6 +42,7 @@ type ReportPayload = {
   stationDefinitions: Station[];
   stationSplits: Record<StationKey, string>;
   trainingContext?: TrainingContext;
+  raceEvent?: RaceEvent;
 };
 
 function parseStationDefinitions(value: unknown): Station[] {
@@ -85,6 +87,12 @@ function parseReportPayload(payload: unknown): {
   const trainingContext = sanitizeTrainingContext(
     (record as Record<string, unknown>).trainingContext,
   );
+  // An official race must match the race format's series; custom can't be official.
+  const raceEventValue = sanitizeRaceEvent((record as Record<string, unknown>).raceEvent);
+  const raceEvent =
+    raceEventValue && raceEventValue.series === seriesForFormat(raceFormat)
+      ? raceEventValue
+      : undefined;
   const errors: string[] = [];
   const stationDefinitions =
     raceFormat === "custom"
@@ -150,6 +158,7 @@ function parseReportPayload(payload: unknown): {
         trainingContext && hasTrainingContext(trainingContext)
           ? trainingContext
           : undefined,
+      raceEvent,
     },
   };
 }
@@ -179,6 +188,7 @@ export async function GET(request: NextRequest) {
           runSplits: report.runSplits,
           stationSplits: report.stationSplits as Record<StationKey, string>,
           trainingContext: report.trainingContext,
+          raceEvent: report.raceEvent,
           finishSeconds: report.finishSeconds,
           predictedTargetSeconds: report.predictedTargetSeconds,
           topLeakLabel: report.topLeakLabel,
@@ -222,13 +232,15 @@ export async function POST(request: NextRequest) {
 
     // Recompute analysis server-side instead of trusting client-submitted totals.
     // That keeps saved reports consistent with the current deterministic model.
+    // Use the parsed station list: for a custom race it's the athlete's own
+    // stations (the format's standard list is empty for custom).
     const analysis = buildAnalysis(
       parsed.value.goal,
       parsed.value.targetTime,
       parsed.value.level,
       parsed.value.runs,
       parsed.value.stationSplits,
-      getRaceFormatStations(parsed.value.raceFormat),
+      parsed.value.stationDefinitions,
       parsed.value.raceFormat,
     );
     const reportData = toPersistableRaceReport({ ...parsed.value, analysis });
@@ -241,6 +253,7 @@ export async function POST(request: NextRequest) {
         runSplits: reportData.runSplits,
         stationSplits: reportData.stationSplits,
         trainingContext: reportData.trainingContext,
+        raceEvent: reportData.raceEvent,
         finishSeconds: reportData.finishSeconds,
         predictedTargetSeconds: reportData.predictedTargetSeconds,
         topLeakLabel: reportData.topLeakLabel,

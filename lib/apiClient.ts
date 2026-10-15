@@ -1,4 +1,5 @@
 import { Level, Station, StationKey } from "./analysis";
+import type { RaceEvent } from "./raceEvent";
 import { RaceFormat } from "./raceFormats";
 import { SavedReport } from "./reportStorage";
 import { TrainingContext } from "./trainingContext";
@@ -35,6 +36,7 @@ export type ReportRequestInput = {
   stationDefinitions?: Station[];
   stationSplits: Record<StationKey, string>;
   trainingContext?: TrainingContext;
+  raceEvent?: RaceEvent;
 };
 
 async function readApiResponse<T>(response: Response): Promise<T> {
@@ -171,6 +173,18 @@ export async function saveRemoteReport(input: ReportRequestInput) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
+  });
+  const body = await readApiResponse<{ report: SavedReport }>(response);
+
+  return body.report;
+}
+
+// Marks a saved report as an official race (or clears it with null).
+export async function updateRemoteRaceEvent(reportId: string, raceEvent: RaceEvent | null) {
+  const response = await fetch(`/api/reports/${reportId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ raceEvent }),
   });
   const body = await readApiResponse<{ report: SavedReport }>(response);
 

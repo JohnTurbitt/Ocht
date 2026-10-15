@@ -25,6 +25,16 @@ import {
 import { OnboardingChecklist } from "@/components/OnboardingChecklist";
 import { ReportGenerationOverlay } from "@/components/ReportGenerationOverlay";
 import { ResultsReveal } from "@/components/ResultsReveal";
+import { PatchPanel } from "@/components/PatchPanel";
+import { buildPatchCollection, patchForReport } from "@/lib/patches";
+import {
+  RaceEvent,
+  RaceEventDraft,
+  draftFromRaceEvent,
+  seriesForFormat,
+  emptyRaceEventDraft,
+  raceEventFromDraft,
+} from "@/lib/raceEvent";
 import { RaceLogbook } from "@/components/RaceLogbook";
 import { ReportPanel } from "@/components/ReportPanel";
 import { SplitForm } from "@/components/SplitForm";
@@ -75,7 +85,10 @@ import {
   signUp,
   startCheckout,
   syncBillingStatus,
+  updateRemoteRaceEvent,
 } from "@/lib/apiClient";
+import { OfficialRaceCard } from "@/components/OfficialRaceCard";
+import { patchTitle } from "@/components/PatchPanel";
 import { trackEvent } from "@/lib/analytics";
 import {
   TrainingContext,
@@ -173,6 +186,12 @@ export default function Home() {
   const [goal, setGoal] = useState(initialEmptyReportPreset.goal);
   const [targetTime, setTargetTime] = useState(initialEmptyReportPreset.targetTime);
   const [officialFinishTime, setOfficialFinishTime] = useState("");
+  const [officialRace, setOfficialRace] = useState<RaceEventDraft>(emptyRaceEventDraft);
+  // The saved report on screen, so the share studio can find its patch.
+  const [currentReportId, setCurrentReportId] = useState<string | null>(null);
+  const [recordsView, setRecordsView] = useState<"bests" | "patches">("bests");
+  // Reports the athlete said "Not this time" to, for this visit only.
+  const [officialPromptDismissed, setOfficialPromptDismissed] = useState<string[]>([]);
   const [level, setLevel] = useState<Level>(initialEmptyReportPreset.level);
   const [runs, setRuns] = useState(initialEmptyReportPreset.runs);
   const [stationSplits, setStationSplits] = useState(
@@ -221,6 +240,7 @@ export default function Home() {
     showResultsReveal,
     setShowResultsReveal,
     revealIsPb,
+    revealPatch,
     generateAndSaveReport,
   } = useReportGeneration({
     user,
@@ -228,7 +248,8 @@ export default function Home() {
     setSavedReports,
     setToast,
     fullReportUnlocked,
-    onSaved: () => {
+    onSaved: (report) => {
+      setCurrentReportId(report.id);
       setViewingSavedReport(false);
       setActiveTab("new");
       if (!beginnerGuideDismissed) {
@@ -274,6 +295,50 @@ export default function Home() {
       stationSplits,
     ],
   );
+
+  const patchCollection = useMemo(() => buildPatchCollection(savedReports), [savedReports]);
+  const currentReport = savedReports.find((report) => report.id === currentReportId) ?? null;
+  const canMarkOfficial = Boolean(
+    currentReport &&
+      !currentReport.raceEvent &&
+      seriesForFormat(currentReport.raceFormat ?? "hyrox") &&
+      !officialPromptDismissed.includes(currentReport.id),
+  );
+
+  function openPatchPanel() {
+    setShowResultsReveal(false);
+    setRecordsView("patches");
+    selectTab("records");
+  }
+
+  // Marks the report on screen as an official race after it was saved.
+  async function markCurrentReportOfficial(raceEvent: RaceEvent) {
+    if (!currentReport) return;
+
+    const updated = user
+      ? await updateRemoteRaceEvent(currentReport.id, raceEvent)
+      : { ...currentReport, raceEvent };
+    const nextReports = savedReports.map((report) =>
+      report.id === currentReport.id
+        ? { ...report, raceEvent: updated.raceEvent ?? raceEvent }
+        : report,
+    );
+
+    if (!user) saveReports(nextReports);
+    setSavedReports(nextReports);
+    setOfficialRace(draftFromRaceEvent(raceEvent));
+
+    const patch = patchForReport(buildPatchCollection(nextReports), currentReport.id);
+    setToast({
+      id: Date.now(),
+      title: "Patch stitched",
+      message: patch
+        ? `${patchTitle(patch)} is patch ${patch.number} on your panel.`
+        : "This race is now marked as official.",
+      tone: "success",
+      action: { label: "See your panel", onAction: openPatchPanel },
+    });
+  }
 
   const latestScore = useMemo(() => {
     if (savedReports.length === 0) return undefined;
@@ -400,6 +465,8 @@ export default function Home() {
     setGoal(nextPreset.goal);
     setTargetTime(nextPreset.targetTime);
     setOfficialFinishTime("");
+    setOfficialRace(emptyRaceEventDraft);
+    setCurrentReportId(null);
     setLevel(nextPreset.level);
     setRuns(nextPreset.runs);
     setStationSplits(nextPreset.stationSplits);
@@ -715,6 +782,24 @@ export default function Home() {
       raceFormat,
     });
 
+    const official = raceEventFromDraft(
+      officialRace,
+      raceFormat,
+      new Date().toISOString().slice(0, 10),
+    );
+
+    if (official.error) {
+      setFieldErrors({ ...validation.fieldErrors, officialRace: official.error });
+      setValidationErrors([...validation.errors, official.error]);
+      setToast({
+        id: Date.now(),
+        title: "Report not generated",
+        message: official.error,
+        tone: "error",
+      });
+      return;
+    }
+
     if (!validation.valid) {
       setValidationErrors(validation.errors);
       setFieldErrors(validation.fieldErrors);
@@ -740,6 +825,7 @@ export default function Home() {
       raceFormat,
       officialFinishTime,
       trainingContext,
+      raceEvent: official.event,
     });
   }
 
@@ -763,6 +849,8 @@ export default function Home() {
     setGoal(report.goal);
     setTargetTime(report.targetTime);
     setOfficialFinishTime(report.officialFinishTime ?? "");
+    setOfficialRace(draftFromRaceEvent(report.raceEvent));
+    setCurrentReportId(report.id);
     setLevel(report.level);
     setRuns(report.runs);
     setStationSplits(report.stationSplits);
@@ -1453,6 +1541,8 @@ export default function Home() {
                 goal={goal}
                 targetTime={targetTime}
                 officialFinishTime={officialFinishTime}
+                officialRace={officialRace}
+                onOfficialRaceChange={setOfficialRace}
                 level={level}
                 runs={runs}
                 stationDefinitions={activeStationDefinitions}
@@ -1527,6 +1617,17 @@ export default function Home() {
             ) : null}
 
             <div ref={reportRef} className="report-anchor">
+              {hasReportInput && canMarkOfficial && currentReport ? (
+                <OfficialRaceCard
+                  key={currentReport.id}
+                  raceFormat={currentReport.raceFormat ?? "hyrox"}
+                  suggestedDate={currentReport.createdAt.slice(0, 10)}
+                  onSave={markCurrentReportOfficial}
+                  onDismiss={() =>
+                    setOfficialPromptDismissed((ids) => [...ids, currentReport.id])
+                  }
+                />
+              ) : null}
               {hasReportInput ? (
                 <ReportPanel
                   analysis={activeAnalysis}
@@ -1542,6 +1643,8 @@ export default function Home() {
                   savedReports={savedReports}
                   onStartCheckout={handleStartCheckout}
                   trainingContext={trainingContext}
+                  patchCollection={patchCollection}
+                  currentPatch={patchForReport(patchCollection, currentReportId)}
                 />
               ) : (
                 <div className="empty-state empty-state--report">
@@ -1577,6 +1680,35 @@ export default function Home() {
           </>
         ) : activeTab === "records" ? (
           <div className="records-tab">
+            <nav className="records-view" aria-label="Records view">
+              {(
+                [
+                  ["bests", "Bests"],
+                  ["patches", "Patches"],
+                ] as const
+              ).map(([view, label]) => (
+                <button
+                  key={view}
+                  type="button"
+                  className={recordsView === view ? "records-view__tab is-active" : "records-view__tab"}
+                  aria-pressed={recordsView === view}
+                  onClick={() => setRecordsView(view)}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+            {recordsView === "patches" ? (
+              <PatchPanel
+                collection={patchCollection}
+                onOpenReport={(reportId) => {
+                  const report = savedReports.find((item) => item.id === reportId);
+                  if (report) loadReport(report);
+                }}
+                onAddRace={() => selectTab("new")}
+              />
+            ) : (
+            <>
             <nav className="records-tab__format-nav" aria-label="Race format">
               <button
                 type="button"
@@ -1632,6 +1764,8 @@ export default function Home() {
               onSelectReport={setSelectedPbReport}
             />
             <ArchetypeAchievements reports={savedReports} />
+            </>
+            )}
           </div>
         ) : (
           <CompareRaces
@@ -1667,6 +1801,20 @@ export default function Home() {
         <ResultsReveal
           analysis={analysis}
           isNewPB={revealIsPb}
+          patch={revealPatch}
+          onViewPatches={openPatchPanel}
+          onMarkOfficial={
+            canMarkOfficial
+              ? () => {
+                  setShowResultsReveal(false);
+                  window.requestAnimationFrame(() => {
+                    document
+                      .querySelector<HTMLElement>(".official-race-card")
+                      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  });
+                }
+              : undefined
+          }
           onClose={() => {
             const doc = document as Document & {
               startViewTransition?: (callback: () => void) => {

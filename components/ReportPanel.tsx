@@ -35,6 +35,8 @@ import {
   type PosterSize,
 } from "./ShareCards";
 import { TargetSimulator } from "./TargetSimulator";
+import { CollectionPoster, type CollectionHeadline } from "./CollectionPosters";
+import type { Patch, PatchCollection } from "@/lib/patches";
 
 // The race charts pull in Recharts; split them out so the workspace's first
 // load doesn't carry the charting library before there is a race to chart.
@@ -69,7 +71,13 @@ type ReportPanelProps = {
   savedReports: SavedReport[];
   onStartCheckout: () => void;
   trainingContext: TrainingContext;
+  /** Every patch the athlete has, for the panel poster. */
+  patchCollection: PatchCollection;
+  /** The patch this report stitched, when it was an official race. */
+  currentPatch: Patch | null;
 };
+
+type StudioHeadline = PosterHeadline | CollectionHeadline;
 
 type ReportSectionProps = {
   title: string;
@@ -109,13 +117,22 @@ function describeGoodGap(gapSeconds: number) {
   return "Closest benchmark match";
 }
 
-const POSTER_HEADLINES: { id: PosterHeadline; label: string }[] = [
+const POSTER_HEADLINES: { id: StudioHeadline; label: string }[] = [
   { id: "finish", label: "Finish time" },
   { id: "gap", label: "Vs target" },
   { id: "leak", label: "Biggest leak" },
   { id: "archetype", label: "Archetype" },
   { id: "pbs", label: "Personal bests" },
+  { id: "patch", label: "New patch" },
+  { id: "panel", label: "Patch panel" },
 ];
+
+const UNAVAILABLE_REASONS: Partial<Record<StudioHeadline, string>> = {
+  gap: "Add a target time to use this",
+  pbs: "No personal bests in this race",
+  patch: "Mark this as an official race to stitch a patch",
+  panel: "Your panel is empty until you save an official race",
+};
 const POSTER_SIZE_ORDER: PosterSize[] = ["story", "post", "square"];
 
 export function ReportPanel({
@@ -132,6 +149,8 @@ export function ReportPanel({
   savedReports,
   onStartCheckout,
   trainingContext,
+  patchCollection,
+  currentPatch,
 }: ReportPanelProps) {
   const reportCaptureRef = useRef<HTMLElement>(null);
   const jumpNavRef = useRef<HTMLElement>(null);
@@ -139,7 +158,7 @@ export function ReportPanel({
   const [generatedDate, setGeneratedDate] = useState("");
   const [exportMessage, setExportMessage] = useState("");
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [posterHeadline, setPosterHeadline] = useState<PosterHeadline>("finish");
+  const [posterHeadline, setPosterHeadline] = useState<StudioHeadline>("finish");
   const [posterSize, setPosterSize] = useState<PosterSize>("post");
   // The photo is an in-browser object URL only; it is never uploaded.
   const [posterPhoto, setPosterPhoto] = useState<{ url: string; name: string } | null>(null);
@@ -336,11 +355,15 @@ export function ReportPanel({
   const posterPbs = prRows
     .filter((row) => row.isNew)
     .map((row) => ({ label: row.label, time: row.time }));
-  const headlineUnavailable = (id: PosterHeadline) =>
+  const headlineUnavailable = (id: StudioHeadline) =>
     (id === "gap" && analysis.targetSeconds <= 0) ||
-    (id === "pbs" && posterPbs.length === 0);
+    (id === "pbs" && posterPbs.length === 0) ||
+    (id === "patch" && !currentPatch) ||
+    (id === "panel" && patchCollection.patches.length === 0);
   // Fall back to the finish poster if the chosen headline has no data.
   const activeHeadline = headlineUnavailable(posterHeadline) ? "finish" : posterHeadline;
+  const collectionHeadline: CollectionHeadline | null =
+    activeHeadline === "patch" || activeHeadline === "panel" ? activeHeadline : null;
 
   // Free the previous photo's object URL when it changes or the panel unmounts.
   useEffect(() => {
@@ -915,20 +938,33 @@ export function ReportPanel({
                     className="poster-studio__scale"
                     style={{ height: POSTER_SIZES[posterSize].height }}
                   >
-                    <RacePoster
-                      analysis={analysis}
-                      headline={activeHeadline}
-                      size={posterSize}
-                      generatedDate={generatedDate}
-                      athleteName={athleteName}
-                      avatarColor={avatarColor}
-                      avatarIcon={avatarIcon}
-                      photoUrl={posterPhoto?.url}
-                      showAthlete={posterShow.athlete}
-                      showWave={posterShow.wave}
-                      showStats={posterShow.stats}
-                      pbs={posterPbs}
-                    />
+                    {collectionHeadline ? (
+                      <CollectionPoster
+                        headline={collectionHeadline}
+                        size={posterSize}
+                        patch={currentPatch}
+                        collection={patchCollection}
+                        athleteName={athleteName}
+                        avatarColor={avatarColor}
+                        avatarIcon={avatarIcon}
+                        showAthlete={posterShow.athlete}
+                      />
+                    ) : (
+                      <RacePoster
+                        analysis={analysis}
+                        headline={activeHeadline as PosterHeadline}
+                        size={posterSize}
+                        generatedDate={generatedDate}
+                        athleteName={athleteName}
+                        avatarColor={avatarColor}
+                        avatarIcon={avatarIcon}
+                        photoUrl={posterPhoto?.url}
+                        showAthlete={posterShow.athlete}
+                        showWave={posterShow.wave}
+                        showStats={posterShow.stats}
+                        pbs={posterPbs}
+                      />
+                    )}
                   </div>
                 </div>
               </div>
@@ -953,13 +989,7 @@ export function ReportPanel({
                           aria-checked={activeHeadline === option.id}
                           className="poster-studio__option"
                           disabled={unavailable}
-                          title={
-                            unavailable
-                              ? option.id === "gap"
-                                ? "Add a target time to use this"
-                                : "No personal bests in this race"
-                              : undefined
-                          }
+                          title={unavailable ? UNAVAILABLE_REASONS[option.id] : undefined}
                           onClick={() => setPosterHeadline(option.id)}
                         >
                           {option.label}
@@ -995,6 +1025,7 @@ export function ReportPanel({
                   </div>
                 </div>
 
+                {collectionHeadline ? null : (
                 <div className="poster-studio__group">
                   <span className="poster-studio__label">Background photo</span>
                   {posterPhoto ? (
@@ -1028,6 +1059,7 @@ export function ReportPanel({
                     </label>
                   )}
                 </div>
+                )}
 
                 <div className="poster-studio__group">
                   <span className="poster-studio__label">On the poster</span>
@@ -1037,7 +1069,9 @@ export function ReportPanel({
                       ["wave", "Race waveform"],
                       ["stats", "Stat strip"],
                     ] as const
-                  ).map(([key, label]) => (
+                  )
+                    .filter(([key]) => !collectionHeadline || key === "athlete")
+                    .map(([key, label]) => (
                     <div className="poster-studio__toggle" key={key}>
                       <span id={`poster-toggle-${key}`}>{label}</span>
                       <button
@@ -1123,21 +1157,35 @@ export function ReportPanel({
       ) : null}
       {fullReportUnlocked ? (
         <div className="share-capture" aria-hidden="true">
-          <RacePoster
-            analysis={analysis}
-            headline={activeHeadline}
-            size={posterSize}
-            generatedDate={generatedDate}
-            athleteName={athleteName}
-            avatarColor={avatarColor}
-            avatarIcon={avatarIcon}
-            photoUrl={posterPhoto?.url}
-            showAthlete={posterShow.athlete}
-            showWave={posterShow.wave}
-            showStats={posterShow.stats}
-            pbs={posterPbs}
-            captureRef={posterRef}
-          />
+          {collectionHeadline ? (
+            <CollectionPoster
+              headline={collectionHeadline}
+              size={posterSize}
+              patch={currentPatch}
+              collection={patchCollection}
+              athleteName={athleteName}
+              avatarColor={avatarColor}
+              avatarIcon={avatarIcon}
+              showAthlete={posterShow.athlete}
+              captureRef={posterRef}
+            />
+          ) : (
+            <RacePoster
+              analysis={analysis}
+              headline={activeHeadline as PosterHeadline}
+              size={posterSize}
+              generatedDate={generatedDate}
+              athleteName={athleteName}
+              avatarColor={avatarColor}
+              avatarIcon={avatarIcon}
+              photoUrl={posterPhoto?.url}
+              showAthlete={posterShow.athlete}
+              showWave={posterShow.wave}
+              showStats={posterShow.stats}
+              pbs={posterPbs}
+              captureRef={posterRef}
+            />
+          )}
         </div>
       ) : null}
     </aside>

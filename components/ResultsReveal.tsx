@@ -4,21 +4,32 @@ import { useEffect, useRef, useState } from "react";
 import { Analysis, formatTime } from "@/lib/analysis";
 import { calculateRaceReadiness, readinessLabel } from "@/lib/readiness";
 import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
+import type { Patch } from "@/lib/patches";
 import { CountUp } from "./CountUp";
+import { PatchArt } from "./PatchArt";
+import { patchTitle } from "./PatchPanel";
 import { ScoreGauge } from "./ScoreGauge";
 
 type ResultsRevealProps = {
   analysis: Analysis;
   isNewPB?: boolean;
+  /** The patch this race stitched, when it was an official race. */
+  patch?: Patch | null;
   onClose: () => void;
   onViewArchetype: () => void;
+  onViewPatches?: () => void;
+  /** Offered when this HYROX/TRYKA race was saved without the event. */
+  onMarkOfficial?: () => void;
 };
 
 export function ResultsReveal({
   analysis,
   isNewPB = false,
+  patch = null,
   onClose,
   onViewArchetype,
+  onViewPatches,
+  onMarkOfficial,
 }: ResultsRevealProps) {
   const readiness = calculateRaceReadiness(analysis);
   const topLeak = analysis.topLeaks[0];
@@ -107,6 +118,33 @@ export function ResultsReveal({
             ) : null}
           </div>
         </div>
+
+        {patch ? (
+          <div className="results-reveal__patch">
+            <div className="results-reveal__patch-art">
+              <PatchArt patch={patch} />
+            </div>
+            <div>
+              <span>New patch stitched</span>
+              <strong>{patchTitle(patch)}</strong>
+              <p>Patch {patch.number} on your panel.</p>
+              {onViewPatches ? (
+                <button className="btn btn--secondary btn--sm" type="button" onClick={onViewPatches}>
+                  See your panel
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : onMarkOfficial ? (
+          <div className="results-reveal__official">
+            <p>
+              <strong>Was this an official race?</strong> Mark it to stitch a patch for your panel.
+            </p>
+            <button className="btn btn--secondary btn--sm" type="button" onClick={onMarkOfficial}>
+              Mark as official
+            </button>
+          </div>
+        ) : null}
 
         <button
           className="btn btn--primary btn--cut btn--block btn--lg"

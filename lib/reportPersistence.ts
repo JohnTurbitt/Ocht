@@ -1,5 +1,6 @@
 import { Analysis, Level, Station, StationKey } from "./analysis";
 import { RaceFormat } from "./raceFormats";
+import { RaceEvent, sanitizeRaceEvent } from "./raceEvent";
 import { SavedReport } from "./reportStorage";
 import { TrainingContext, sanitizeTrainingContext } from "./trainingContext";
 
@@ -12,6 +13,7 @@ export type PersistableReportInput = {
   stationDefinitions: Station[];
   stationSplits: Record<StationKey, string>;
   trainingContext?: TrainingContext;
+  raceEvent?: RaceEvent;
   analysis: Analysis;
 };
 
@@ -23,6 +25,7 @@ export type PersistableRaceReport = {
   runSplits: string[];
   stationSplits: Record<StationKey, string>;
   trainingContext?: TrainingContext;
+  raceEvent?: RaceEvent;
   finishSeconds: number;
   predictedTargetSeconds: number;
   topLeakLabel: string;
@@ -31,12 +34,13 @@ export type PersistableRaceReport = {
 
 export type PersistedReportSummary = Omit<
   PersistableRaceReport,
-  "analysisSnapshot" | "raceFormat" | "trainingContext"
+  "analysisSnapshot" | "raceFormat" | "trainingContext" | "raceEvent"
 > & {
   id: string;
   createdAt: Date | string;
   raceFormat?: RaceFormat;
   trainingContext?: unknown;
+  raceEvent?: unknown;
   analysisSnapshot?: unknown;
 };
 
@@ -62,6 +66,7 @@ export function toPersistableRaceReport({
   runs,
   stationSplits,
   trainingContext,
+  raceEvent,
   analysis,
 }: PersistableReportInput): PersistableRaceReport {
   return {
@@ -72,6 +77,7 @@ export function toPersistableRaceReport({
     runSplits: runs,
     stationSplits,
     trainingContext,
+    raceEvent,
     finishSeconds: analysis.finishSeconds,
     predictedTargetSeconds: analysis.predictedTargetSeconds,
     topLeakLabel: analysis.topLeaks[0]?.label ?? "",
@@ -79,7 +85,7 @@ export function toPersistableRaceReport({
   };
 }
 
-function readRaceFormatFromSnapshot(snapshot: unknown): RaceFormat {
+export function readRaceFormatFromSnapshot(snapshot: unknown): RaceFormat {
   if (
     typeof snapshot === "object" &&
     snapshot &&
@@ -88,7 +94,7 @@ function readRaceFormatFromSnapshot(snapshot: unknown): RaceFormat {
   ) {
     const value = snapshot.raceFormat;
 
-    if (value === "hyrox" || value === "tryka800" || value === "tryka500") {
+    if (value === "hyrox" || value === "tryka800" || value === "tryka500" || value === "custom") {
       return value;
     }
   }
@@ -119,6 +125,7 @@ export function toSavedReport(report: PersistedReportSummary): SavedReport {
         : undefined,
     stationSplits: report.stationSplits,
     trainingContext: sanitizeTrainingContext(report.trainingContext),
+    raceEvent: sanitizeRaceEvent(report.raceEvent),
     finishSeconds: report.finishSeconds,
     predictedTargetSeconds: report.predictedTargetSeconds,
     topLeakLabel: report.topLeakLabel,

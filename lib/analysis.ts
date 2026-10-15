@@ -682,10 +682,20 @@ export function buildAnalysis(
   const totalRunSeconds = runSeconds.reduce((total, split) => total + split, 0);
   const totalValidRuns = runSeconds.filter((split) => split > 0).length || 8;
   const averageRunSeconds = totalRunSeconds / totalValidRuns;
-  const firstHalfRunAvg = average(runSeconds.slice(0, 4));
-  const secondHalfRunAvg = average(runSeconds.slice(4));
-  const runFadeSeconds = Math.max(0, secondHalfRunAvg - firstHalfRunAvg);
-  const runVolatilitySeconds = standardDeviation(runSeconds);
+  // Blank splits are unknown, not 0:00: leave them out of the halves and the
+  // spread, or one missing run reads as a huge fade or pacing swing. Halves
+  // follow the race's own run count (custom formats aren't always eight).
+  const enteredRunSeconds = runSeconds.filter((split) => split > 0);
+  const runSplitPoint = Math.floor(runSeconds.length / 2);
+  const firstHalfRuns = runSeconds.slice(0, runSplitPoint).filter((split) => split > 0);
+  const secondHalfRuns = runSeconds.slice(runSplitPoint).filter((split) => split > 0);
+  const firstHalfRunAvg = average(firstHalfRuns);
+  const secondHalfRunAvg = average(secondHalfRuns);
+  const runFadeSeconds =
+    firstHalfRuns.length > 0 && secondHalfRuns.length > 0
+      ? Math.max(0, secondHalfRunAvg - firstHalfRunAvg)
+      : 0;
+  const runVolatilitySeconds = standardDeviation(enteredRunSeconds);
 
   const orderedStationResults = stationDefinitions
     .map((station) => {
@@ -743,14 +753,16 @@ export function buildAnalysis(
     targetGapSeconds,
   );
 
+  // The fade costs its per-run amount on every run in the second half.
+  const fadeLossSeconds = runFadeSeconds * secondHalfRuns.length;
   const runFadeLeak: Leak = {
     id: "run-fade",
     label: "Second-half run fade",
     type: "run",
-    leakSeconds: Math.round(runFadeSeconds * 4),
-    recoverableSeconds: Math.round(runFadeSeconds * 4 * 0.55),
-    score: Math.round(runFadeSeconds * 4 * 0.55 * 1.08),
-    detail: `${formatTime(firstHalfRunAvg)} average for runs 1-4, ${formatTime(secondHalfRunAvg)} for runs 5-8`,
+    leakSeconds: Math.round(fadeLossSeconds),
+    recoverableSeconds: Math.round(fadeLossSeconds * 0.55),
+    score: Math.round(fadeLossSeconds * 0.55 * 1.08),
+    detail: `${formatTime(firstHalfRunAvg)} average for runs 1-${runSplitPoint}, ${formatTime(secondHalfRunAvg)} for runs ${runSplitPoint + 1}-${runSeconds.length}`,
     recommendation:
       "Add one compromised run session each week: station work straight into 600m-1km repeats at controlled race pace.",
   };
@@ -778,8 +790,10 @@ export function buildAnalysis(
     (total, leak) => total + leak.recoverableSeconds,
     0,
   );
+  // Only claim what the top leaks add up to (capped so one wild split can't
+  // promise an implausible jump). No floor: a clean race has little to find.
   const recoverableSeconds = Math.round(
-    clamp(rawRecoverableSeconds, finishSeconds * 0.025, finishSeconds * 0.12),
+    Math.min(rawRecoverableSeconds, finishSeconds * 0.12),
   );
   const predictedTargetSeconds = finishSeconds - recoverableSeconds;
   const priorities = topLeaks.map(
@@ -798,13 +812,28 @@ export function buildAnalysis(
       : targetSeconds > 0
         ? `Your current projection is already at or ahead of ${formatTime(targetSeconds)}. Protect pacing and avoid giving time back.`
         : "Add a target finish time to generate a target split plan.";
+  // Runs share one distance, so they're judged against the target run pace.
+  // Stations differ hugely in length (farmers ~2 min, wall balls ~6), so the
+  // station share of the target is split in proportion to each station's
+  // benchmark: a long station gets a long target, and only a station that is
+  // slow for its length shows as a leak. The targets still sum to the plan,
+  // which the race replay's "vs target" ghost relies on. Custom stations have
+  // no real benchmark, so they keep the even split.
+  const benchmarkTotal = orderedStationResults
+    .filter((station) => station.seconds > 0)
+    .reduce((total, station) => total + station.benchmark, 0);
+  const stationTargetTotal = targetStationAverageSeconds * stationCount;
+  const stationFlowTarget = (station: StationResult) =>
+    raceFormat === "custom" || benchmarkTotal <= 0 || station.benchmark <= 0
+      ? targetStationAverageSeconds
+      : (station.benchmark * stationTargetTotal) / benchmarkTotal;
   const maxSegmentLeak = Math.max(
     1,
     ...runSeconds.map((seconds) =>
       Math.max(0, seconds - targetRunAverageSeconds),
     ),
     ...orderedStationResults.map((station) =>
-      Math.max(0, station.seconds - targetStationAverageSeconds),
+      station.seconds > 0 ? Math.max(0, station.seconds - stationFlowTarget(station)) : 0,
     ),
   );
   let elapsedSeconds = 0;
@@ -830,13 +859,14 @@ export function buildAnalysis(
       return [runSegment];
     }
 
-    const stationLeak = Math.max(0, station.seconds - targetStationAverageSeconds);
+    const stationTarget = stationFlowTarget(station);
+    const stationLeak = station.seconds > 0 ? Math.max(0, station.seconds - stationTarget) : 0;
     const stationSegment: RaceSegment = {
       id: `station-${station.key}`,
       label: station.label,
       type: "station",
       actualSeconds: station.seconds,
-      targetSeconds: targetStationAverageSeconds,
+      targetSeconds: stationTarget,
       leakSeconds: stationLeak,
       startPercent: finishSeconds > 0 ? (elapsedSeconds / finishSeconds) * 100 : 0,
       widthPercent: finishSeconds > 0 ? (station.seconds / finishSeconds) * 100 : 0,
@@ -942,7 +972,7 @@ export function buildAnalysis(
     stationBenchmarkSummary,
     priorities,
     trainingPlan,
-    report: `The model projects ${formatTime(finishSeconds)} from these splits. ${targetLine} The biggest recoverable leak is ${primaryLeak?.label.toLowerCase() ?? "not clear yet"}, worth about ${formatTime(primaryLeak?.recoverableSeconds ?? 0)} if trained well. Based on the top three leaks, a realistic next step is ${formatTime(predictedTargetSeconds)} without needing random extra volume.`,
+    report: `Your splits add up to ${formatTime(finishSeconds)}. ${targetLine} The biggest recoverable leak is ${primaryLeak?.label.toLowerCase() ?? "not clear yet"}, worth about ${formatTime(primaryLeak?.recoverableSeconds ?? 0)} if trained well. Based on the top three leaks, a realistic next step is ${formatTime(predictedTargetSeconds)} without needing random extra volume.`,
   };
 }
 

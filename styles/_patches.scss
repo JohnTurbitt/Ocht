@@ -1,0 +1,680 @@
+// ── Patches: velcro panel, readout, reveal moment, collection posters ──
+// The panel and patches are physical materials with fixed colours, so they
+// look the same in light and dark themes (like the share posters).
+
+$velcro: #2c3327;
+$velcro-tape: #1a1f17;
+$velcro-stitch: rgba(214, 206, 170, 0.38);
+$chalk: rgba(236, 230, 210, 0.62);
+$velcro-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.78 0 0 0 0 0.82 0 0 0 0 0.66 0 0 0 0.62 -0.16'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23f)'/%3E%3C/svg%3E");
+
+@mixin velcro-surface {
+  background-color: $velcro;
+  background-image:
+    $velcro-noise,
+    radial-gradient(circle at 1px 1px, rgba(0, 0, 0, 0.5) 0.8px, transparent 1.3px),
+    radial-gradient(120% 90% at 30% 10%, rgba(255, 255, 255, 0.06), transparent 60%);
+  background-size: 180px 180px, 3px 3px, 100% 100%;
+}
+
+// Records: Bests / Patches switch
+.records-view {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--field);
+}
+
+.records-view__tab {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+
+  &.is-active {
+    background: var(--action-bg);
+    color: var(--action-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 2px;
+  }
+}
+
+// Section
+.patches {
+  display: grid;
+  gap: 18px;
+}
+
+.patches__head {
+  display: grid;
+  gap: 4px;
+
+  h2 {
+    margin: 0;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 0;
+    max-width: 62ch;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+}
+
+// Board + panel
+.patch-board {
+  display: grid;
+  gap: 12px;
+  justify-items: end;
+}
+
+.patch-panel {
+  @include velcro-surface;
+
+  position: relative;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 30px clamp(18px, 4vw, 40px) 40px;
+  border-radius: 24px;
+  box-shadow:
+    inset 0 0 0 12px $velcro-tape,
+    inset 0 0 0 13px rgba(0, 0, 0, 0.5),
+    inset 0 12px 30px rgba(0, 0, 0, 0.35),
+    0 30px 60px -30px rgba(0, 0, 0, 0.6);
+  touch-action: pan-y;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1.5px dashed $velcro-stitch;
+    border-radius: 19px;
+    pointer-events: none;
+  }
+}
+
+.patch-panel__tabs {
+  display: grid;
+  justify-items: center;
+
+  .patch-slot {
+    width: min(300px, 70%);
+  }
+}
+
+.patch-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(104px, 26vw, 150px), 190px));
+  gap: clamp(14px, 3vw, 32px);
+  align-items: center;
+  justify-content: center;
+}
+
+.patch-panel__label {
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  z-index: 1;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #ece5d1 0 1px, #e2dac3 1px 2px);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  color: #1d2219;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.patch-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+
+  &.is-top {
+    z-index: 5;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.patch-slot--empty {
+  aspect-ratio: 1;
+  border: 2px dashed rgba(236, 230, 210, 0.24);
+  border-radius: 22%;
+  padding: 10px;
+  color: $chalk;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.patch {
+  position: relative;
+  width: 100%;
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+
+  &.is-dragging {
+    cursor: grabbing;
+  }
+}
+
+.patch__shadow {
+  position: absolute;
+  inset: 8% 6% 2%;
+  border-radius: 30%;
+  background: rgba(0, 0, 0, 0.62);
+  filter: blur(5px);
+  opacity: 0.6;
+  transform: translate(0, 3px);
+}
+
+.patch__tilt {
+  position: relative;
+  will-change: transform;
+}
+
+.patch__body {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    border: 1.5px dashed transparent;
+    border-radius: 24%;
+    pointer-events: none;
+    transition: border-color 0.2s;
+  }
+}
+
+.patch.is-selected .patch__body::after {
+  border-color: rgba(236, 230, 210, 0.55);
+}
+
+.patch:focus-visible .patch__body::after {
+  border: 2px solid var(--action-bg);
+}
+
+// Readout
+.patches__readout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 12px 28px;
+  align-items: start;
+  padding-top: 10px;
+}
+
+.patches__title {
+  h3 {
+    margin: 0;
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.7rem;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+}
+
+.patches__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+
+  div {
+    display: grid;
+    gap: 2px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  dt {
+    color: var(--muted);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    font-family: var(--font-mono), monospace;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.patches__note {
+  grid-column: 2;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.patches__readout > .btn {
+  grid-column: 2;
+  justify-self: start;
+  width: auto;
+}
+
+// How to earn patches: open by default until the first patch
+.patch-guide {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    cursor: pointer;
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.15rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: "+";
+      color: var(--muted);
+      font-family: var(--font-mono), monospace;
+      font-size: 1.1rem;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--lime);
+      outline-offset: 2px;
+      border-radius: 12px;
+    }
+  }
+
+  &[open] summary::after {
+    content: "–";
+  }
+}
+
+.patch-guide__steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 0 20px;
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+  counter-reset: guide;
+
+  li {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    counter-increment: guide;
+  }
+
+  strong::before {
+    content: counter(guide);
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--action-bg);
+    color: var(--action-text);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.72rem;
+  }
+
+  span {
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+}
+
+.patch-guide__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+  }
+
+  .btn {
+    width: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .patches__readout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .patches__note,
+  .patches__readout > .btn {
+    grid-column: 1;
+  }
+}
+
+// Split form: official race fields
+.official-race {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+}
+
+.official-race__toggle {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+
+  input {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 2px 0 0;
+    accent-color: var(--lime);
+  }
+
+  strong {
+    display: block;
+  }
+
+  small {
+    color: var(--muted);
+  }
+}
+
+.official-race__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Results reveal: new patch moment
+.results-reveal__patch {
+  @include velcro-surface;
+
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 12px;
+  text-align: left;
+
+  span {
+    color: #c8ff2e;
+    font-family: var(--font-mono), monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    display: block;
+    color: #f4f7ef;
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.35rem;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 4px 0 8px;
+    color: rgba(244, 247, 239, 0.75);
+    font-size: 0.85rem;
+  }
+
+  .btn {
+    width: auto;
+  }
+}
+
+.results-reveal__patch-art {
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.55));
+  animation: patch-press 0.7s cubic-bezier(0.3, 0.9, 0.3, 1.15) 0.9s both;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+// Drops onto the velcro from above, squashes, settles.
+@keyframes patch-press {
+  0% {
+    opacity: 0;
+    transform: translateY(-26px) scale(1.3) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(0) scale(0.94) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .results-reveal__patch-art {
+    animation: none;
+  }
+}
+
+// Share posters: patch + panel headlines (fixed export palette)
+.collection-poster__visual {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding-block: 32px;
+}
+
+.collection-poster__patch {
+  width: min(78%, 720px);
+  filter: drop-shadow(10px 34px 26px rgba(0, 0, 0, 0.6));
+  transform: rotate(-6deg);
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.race-poster--square .collection-poster__patch {
+  width: 50%;
+}
+
+.race-poster > .collection-poster__velcro,
+.race-poster > .collection-poster__velcro-fade {
+  position: absolute;
+  inset: 0;
+}
+
+.collection-poster__velcro {
+  @include velcro-surface;
+
+  background-size: 360px 360px, 6px 6px, 100% 100%;
+}
+
+.collection-poster__velcro-fade {
+  background: linear-gradient(180deg, rgba(7, 12, 9, 0) 42%, rgba(7, 12, 9, 0.94) 80%);
+}
+
+.collection-poster__board {
+  width: 100%;
+
+  .patch-panel {
+    padding: 44px 48px 56px;
+    border-radius: 34px;
+    box-shadow:
+      inset 0 0 0 18px $velcro-tape,
+      inset 0 0 0 19px rgba(0, 0, 0, 0.5),
+      0 40px 70px -30px rgba(0, 0, 0, 0.8);
+    background-size: 360px 360px, 5px 5px, 100% 100%;
+
+    &::after {
+      inset: 9px;
+      border-width: 2.5px;
+      border-radius: 26px;
+    }
+  }
+
+  .patch-panel__grid {
+    grid-template-columns: repeat(var(--poster-cols, 3), minmax(0, 1fr));
+    gap: 34px;
+  }
+
+  .patch-panel__tabs .patch-slot {
+    width: 44%;
+  }
+
+  .patch-slot--static svg {
+    filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.55));
+  }
+
+  .patch-slot--empty {
+    border-width: 3px;
+    font-size: 17px;
+  }
+
+  .patch-panel__label {
+    bottom: -18px;
+    padding: 8px 22px;
+    font-size: 17px;
+  }
+}
+
+// Mark-as-official prompt above a saved HYROX/TRYKA report
+.official-race-card {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.official-race-card__intro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+  justify-content: space-between;
+
+  strong {
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.15rem;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+}
+
+.official-race-card__form {
+  display: grid;
+  gap: 12px;
+}
+
+.official-race-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .btn {
+    width: auto;
+  }
+}
+
+// Results reveal: nudge when an official-format race was saved without the event
+.results-reveal__official {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  text-align: left;
+
+  p {
+    margin: 0;
+    max-width: 40ch;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+
+  strong {
+    color: var(--ink);
+  }
+
+  .btn {
+    width: auto;
+  }
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildAnalysis, initialRuns, initialStations } from "./analysis";
+import { createCustomStation } from "./raceFormats";
 import { toPersistableRaceReport, toSavedReport } from "./reportPersistence";
 
 describe("report persistence mapping", () => {
@@ -57,4 +58,30 @@ describe("report persistence mapping", () => {
     expect(savedReport.runs).toEqual(initialRuns);
     expect(savedReport.raceFormat).toBe("hyrox");
   });
+
+  it("keeps a custom race custom when it comes back from the database", () => {
+    const stationDefinitions = [createCustomStation("custom-row", "Row 2k"), createCustomStation("custom-carry", "Carry")];
+    const runs = ["5:00", "5:10", "5:20"];
+    const stationSplits = { "custom-row": "8:00", "custom-carry": "2:00" };
+    const analysis = buildAnalysis("Custom", "", "competitive", runs, stationSplits, stationDefinitions, "custom");
+
+    const saved = toSavedReport({
+      id: "custom_1",
+      createdAt: "2026-05-01T10:00:00.000Z",
+      goal: "Custom",
+      targetTime: "",
+      athleteLevel: "COMPETITIVE",
+      runSplits: runs,
+      stationSplits,
+      finishSeconds: analysis.finishSeconds,
+      predictedTargetSeconds: analysis.predictedTargetSeconds,
+      topLeakLabel: "",
+      analysisSnapshot: analysis,
+    });
+
+    expect(saved.raceFormat).toBe("custom");
+    expect(saved.stationDefinitions?.map((station) => station.label)).toEqual(["Row 2k", "Carry"]);
+    expect(analysis.finishSeconds).toBe(930 + 600);
+  });
 });
+

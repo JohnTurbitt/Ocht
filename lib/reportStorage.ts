@@ -1,4 +1,5 @@
 import { Level, Station, StationKey } from "./analysis";
+import type { RaceEvent } from "./raceEvent";
 import { RaceFormat } from "./raceFormats";
 import { TrainingContext } from "./trainingContext";
 
@@ -9,6 +10,8 @@ export type SavedReport = {
   goal: string;
   targetTime: string;
   officialFinishTime?: string;
+  /** Set when the athlete marked this as an official HYROX/TRYKA race. */
+  raceEvent?: RaceEvent;
   level: Level;
   runs: string[];
   stationDefinitions?: Station[];

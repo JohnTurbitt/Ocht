@@ -4,9 +4,11 @@ import {
   persistAvatarColor,
   persistAvatarIcon,
   persistDistanceUnit,
+  persistPatchOffsets,
   persistTheme,
   readAvatarColor,
   readAvatarIcon,
+  readPatchOffsets,
   readPreferredDistanceUnit,
   readPreferredTheme,
   readThemePreference,
@@ -97,5 +99,19 @@ describe("avatar icon preference", () => {
     expect(readAvatarIcon()).toBe("initial");
     persistAvatarIcon("bolt");
     expect(readAvatarIcon()).toBe("bolt");
+  });
+});
+
+describe("patch offsets", () => {
+  it("round-trips valid offsets", () => {
+    persistPatchOffsets({ a: [0.1, -0.2] });
+    expect(readPatchOffsets()).toEqual({ a: [0.1, -0.2] });
+  });
+
+  it("drops malformed entries and bad JSON", () => {
+    window.localStorage.setItem("ocht.patchOffsets", JSON.stringify({ a: [1, 2], b: [1], c: "x", d: [1, null] }));
+    expect(readPatchOffsets()).toEqual({ a: [1, 2] });
+    window.localStorage.setItem("ocht.patchOffsets", "{not json");
+    expect(readPatchOffsets()).toEqual({});
   });
 });

@@ -406,3 +406,73 @@ describe("athlete archetype", () => {
     expect(analysis.archetype.id).not.toBe("dagda");
   });
 });
+
+describe("calculation audit fixes", () => {
+  const fastStations: Record<StationKey, string> = {
+    ski: "4:00",
+    sledPush: "4:00",
+    sledPull: "4:00",
+    burpees: "4:00",
+    row: "4:00",
+    farmers: "1:30",
+    lunges: "4:00",
+    wallBalls: "5:00",
+  };
+
+  it("ignores a blank run instead of reading it as a fade or a pacing swing", () => {
+    const runs = ["", ...Array.from({ length: 7 }, () => "5:00")];
+    const analysis = buildAnalysis("Partial", "1:25:00", "competitive", runs, initialStations);
+
+    expect(analysis.firstHalfRunAvg).toBe(300);
+    expect(analysis.secondHalfRunAvg).toBe(300);
+    expect(analysis.runFadeSeconds).toBe(0);
+    expect(analysis.runVolatilitySeconds).toBe(0);
+    expect(analysis.archetype.id).not.toBe("cu-chulainn");
+    expect(analysis.archetype.id).not.toBe("setanta");
+  });
+
+  it("splits a six-run custom race into halves of three", () => {
+    const runs = ["5:00", "5:00", "5:00", "5:30", "5:30", "5:30"];
+    const analysis = buildAnalysis("Custom", "", "competitive", runs, {}, [], "custom");
+
+    expect(analysis.firstHalfRunAvg).toBe(300);
+    expect(analysis.secondHalfRunAvg).toBe(330);
+    expect(analysis.runFadeSeconds).toBe(30);
+  });
+
+  it("only claims gain that the leaks actually add up to", () => {
+    const analysis = buildAnalysis("Clean race", "1:25:00", "competitive", steadyRuns, fastStations);
+    const leakTotal = analysis.topLeaks.reduce((total, leak) => total + leak.recoverableSeconds, 0);
+
+    expect(analysis.recoverableSeconds).toBe(leakTotal);
+    expect(analysis.predictedTargetSeconds).toBe(analysis.finishSeconds - leakTotal);
+  });
+
+  it("shapes station targets in the race flow by each station's length", () => {
+    // Every station sits on its Competitive benchmark except SkiErg, 60s over.
+    // Wall balls is the longest station but proportionate, so it isn't a leak.
+    const atBenchmark: Record<StationKey, string> = {
+      ski: "5:15",
+      sledPush: "4:45",
+      sledPull: "5:00",
+      burpees: "5:30",
+      row: "4:20",
+      farmers: "3:30",
+      lunges: "5:00",
+      wallBalls: "6:00",
+    };
+    const analysis = buildAnalysis("Flow", "", "competitive", steadyRuns, atBenchmark);
+    const segment = (id: string) => analysis.raceSegments.find((item) => item.id === id);
+
+    expect(segment("station-wallBalls")).toMatchObject({ leakSeconds: 0, status: "strong" });
+    expect(segment("station-farmers")?.status).toBe("strong");
+    expect(segment("station-ski")?.status).toBe("leak");
+    expect(segment("station-wallBalls")!.targetSeconds).toBeGreaterThan(segment("station-farmers")!.targetSeconds);
+
+    // Targets still add up to the plan the race replay compares against.
+    const stationTargets = analysis.raceSegments
+      .filter((item) => item.type === "station")
+      .reduce((total, item) => total + item.targetSeconds, 0);
+    expect(stationTargets).toBeCloseTo(analysis.targetStationAverageSeconds * 8, 6);
+  });
+});

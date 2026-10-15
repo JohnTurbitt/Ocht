@@ -1,0 +1,186 @@
+"use client";
+
+import { RefObject } from "react";
+import { formatTime } from "@/lib/analysis";
+import { fullPanelSize, type Patch, type PatchCollection } from "@/lib/patches";
+import { isTeamDivision, raceDivisionLabels } from "@/lib/raceEvent";
+import { AvatarMark } from "./AvatarMark";
+import { OchtShield } from "./OchtShield";
+import { PatchArt, patchMonth } from "./PatchArt";
+import { PatchBoard, patchTitle } from "./PatchPanel";
+import { POSTER_SIZES, type PosterSize } from "./ShareCards";
+
+// Share posters for the patch collection: one patch close-up after a race,
+// and the whole panel as a season recap. Same frame as the race poster
+// (brand row, headline, mono footer, fixed export palette) so they read as
+// one family in the share studio.
+
+export type CollectionHeadline = "patch" | "panel";
+
+type CollectionPosterProps = {
+  headline: CollectionHeadline;
+  size: PosterSize;
+  patch: Patch | null;
+  collection: PatchCollection;
+  athleteName?: string;
+  avatarColor?: string;
+  avatarIcon?: string;
+  showAthlete?: boolean;
+  captureRef?: RefObject<HTMLDivElement | null>;
+};
+
+function longDate(iso: string) {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function shortMonth(iso: string) {
+  const label = patchMonth(iso);
+  return label.charAt(0) + label.slice(1, 3).toLowerCase() + label.slice(3);
+}
+
+function plural(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+function seasonLabel(first: Patch | undefined, last: Patch | undefined) {
+  if (!first || !last) return "";
+  const from = first.event.date.slice(0, 4);
+  const to = last.event.date.slice(0, 4);
+  return from === to ? `${to} season` : `${from}–${to}`;
+}
+
+export function CollectionPoster({
+  headline,
+  size,
+  patch,
+  collection,
+  athleteName,
+  avatarColor,
+  avatarIcon,
+  showAthlete = true,
+  captureRef,
+}: CollectionPosterProps) {
+  const initial = athleteName?.trim().charAt(0).toUpperCase() || "";
+  const { patches, milestone } = collection;
+  const first = patches[0];
+  const last = patches[patches.length - 1];
+  const pbCount = patches.filter((item) => item.wasPb).length;
+  const soloHyrox = patches.filter((item) => item.format === "hyrox" && !isTeamDivision(item.event.division));
+  const best = (soloHyrox.length > 0 ? soloHyrox : patches).reduce<Patch | null>(
+    (fastest, item) => (!fastest || item.finishSeconds < fastest.finishSeconds ? item : fastest),
+    null,
+  );
+  const series = [...new Set(patches.map((item) => item.event.series))].join(" + ");
+  const emptySlots = patches.length < fullPanelSize ? 1 : 0;
+  const tiles = patches.length + emptySlots;
+  const columns =
+    size === "square" ? (tiles <= 3 ? 3 : tiles <= 8 ? 4 : 5) : tiles <= 4 ? 2 : tiles <= 9 ? 3 : 4;
+  const remaining = Math.max(0, fullPanelSize - patches.length);
+  const showPatch = headline === "patch" && patch;
+
+  return (
+    <div
+      className={`race-poster race-poster--${size}`}
+      style={{ height: POSTER_SIZES[size].height }}
+      ref={captureRef}
+    >
+      {showPatch ? (
+        <>
+          <div className="collection-poster__velcro" />
+          <div className="collection-poster__velcro-fade" />
+        </>
+      ) : (
+        <div className="race-poster__glow" />
+      )}
+
+      <div className="race-poster__top">
+        <span className="race-poster__brand">
+          <OchtShield size={50} />
+          <span>
+            ocht<em>.</em>
+          </span>
+        </span>
+        {showAthlete && athleteName ? (
+          <span className="race-poster__athlete">
+            <span className="race-poster__avatar" style={{ background: avatarColor }}>
+              <AvatarMark icon={avatarIcon ?? "initial"} initial={initial} />
+            </span>
+            {athleteName}
+          </span>
+        ) : null}
+      </div>
+
+      {showPatch ? (
+        <>
+          <div className="collection-poster__visual">
+            <div className="collection-poster__patch">
+              <PatchArt patch={patch} />
+            </div>
+          </div>
+          <div className="race-poster__headline">
+            <span className="race-poster__eyebrow">New patch · official race</span>
+            <h2 className="race-poster__hero race-poster__hero--word">{patchTitle(patch)}</h2>
+            <div className="race-poster__sub">
+              {formatTime(patch.finishSeconds)}
+              {patch.wasPb && patch.pbImprovementSeconds ? (
+                <span className="race-poster__pill race-poster__pill--good">
+                  PB −{formatTime(patch.pbImprovementSeconds)}
+                </span>
+              ) : null}
+              <span className="race-poster__pill">{raceDivisionLabels[patch.event.division]}</span>
+            </div>
+          </div>
+          <div className="race-poster__bottom">
+            <div className="race-poster__foot">
+              <span>{longDate(patch.event.date)}</span>
+              <b>Patch {String(patch.number).padStart(2, "0")} on the panel</b>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="collection-poster__visual">
+            <div
+              className="collection-poster__board"
+              style={{ ["--poster-cols" as string]: columns }}
+            >
+              <PatchBoard collection={collection} emptySlots={emptySlots} />
+            </div>
+          </div>
+          <div className="race-poster__headline">
+            <span className="race-poster__eyebrow">{seasonLabel(first, last)} · race panel</span>
+            <h2 className="race-poster__hero race-poster__hero--word">
+              {pbCount > 0
+                ? `${plural(patches.length, "race")}. ${plural(pbCount, "PB")}.`
+                : plural(patches.length, "official race")}
+            </h2>
+            <div className="race-poster__sub">
+              {best ? `Best ${formatTime(best.finishSeconds)}` : null}
+              {milestone ? (
+                <span className="race-poster__pill race-poster__pill--good">{milestone.label}</span>
+              ) : null}
+              {series ? <span className="race-poster__pill">{series}</span> : null}
+            </div>
+          </div>
+          <div className="race-poster__bottom">
+            <div className="race-poster__foot">
+              <span>
+                {first && last
+                  ? first.id === last.id
+                    ? shortMonth(first.event.date)
+                    : `${shortMonth(first.event.date)} – ${shortMonth(last.event.date)}`
+                  : ""}
+              </span>
+              <b>{remaining > 0 ? `${remaining} to a full panel` : "Full panel"}</b>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

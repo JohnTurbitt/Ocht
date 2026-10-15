@@ -191,3 +191,43 @@ export function readUnlockedArchetypes(): string[] {
 export function persistUnlockedArchetypes(ids: string[]) {
   window.localStorage.setItem(unlockedArchetypesKey, JSON.stringify(ids));
 }
+
+const patchOffsetsKey = "ocht.patchOffsets";
+
+export type PatchOffsets = Record<string, [number, number]>;
+
+// Where the athlete has moved each patch on the velcro panel, as a fraction of
+// the panel's width from the patch's home slot. Per browser, like the theme.
+export function readPatchOffsets(): PatchOffsets {
+  if (typeof window === "undefined") {
+    return {};
+  }
+
+  try {
+    const raw = window.localStorage.getItem(patchOffsetsKey);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+
+    if (typeof parsed !== "object" || !parsed || Array.isArray(parsed)) {
+      return {};
+    }
+
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, [number, number]] =>
+          Array.isArray(entry[1]) &&
+          entry[1].length === 2 &&
+          entry[1].every((value) => typeof value === "number" && Number.isFinite(value)),
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+export function persistPatchOffsets(offsets: PatchOffsets) {
+  try {
+    window.localStorage.setItem(patchOffsetsKey, JSON.stringify(offsets));
+  } catch {
+    // Storage full or blocked: the panel still works, positions just don't stick.
+  }
+}
