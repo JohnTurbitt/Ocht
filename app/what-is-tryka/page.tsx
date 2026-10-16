@@ -1,19 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { OchtShield } from "@/components/OchtShield";
+import { PublicHeader } from "@/components/PublicHeader";
 import { LandingFooterCta } from "@/components/landing/LandingFooterCta";
+import { FormatComparison } from "@/components/hybrid-racing/FormatComparison";
 import { FormatHero } from "@/components/hybrid-racing/FormatHero";
 import { FormatQuickFacts } from "@/components/hybrid-racing/FormatQuickFacts";
-import { FormatStationGrid } from "@/components/hybrid-racing/FormatStationGrid";
+import { FormatRaceSequence } from "@/components/hybrid-racing/FormatRaceSequence";
+import { formatTime } from "@/lib/analysis";
+import { typicalFinishSeconds } from "@/lib/pacingPredictor";
 import { getRaceFormatOption } from "@/lib/raceFormats";
 import { getTotalRunDistance } from "@/lib/units";
 import { trykaStationDescriptions } from "@/lib/formatStationCopy";
 
 const format = getRaceFormatOption("tryka800");
 const totalRunKm = getTotalRunDistance(8, "tryka800", "km");
+const typicalFinish = typicalFinishSeconds("tryka800");
 
 const pageDescription =
-  "TRYKA explained: the 800m/500m run format, 8 stations, and how it compares to HYROX. A plain guide for first-time racers.";
+  "TRYKA explained: the 800m and 500m run formats, the 8 stations in race order with typical splits, and how it compares to HYROX. A plain guide for first-time racers.";
 
 export const metadata: Metadata = {
   title: "What Is TRYKA?",
@@ -46,6 +50,8 @@ const articleJsonLd = {
   "@type": "Article",
   headline: "What Is TRYKA?",
   description: pageDescription,
+  image: "/hybrid-racing/tryka-hero.jpg",
+  author: { "@type": "Organization", name: "Ocht" },
   publisher: {
     "@type": "Organization",
     name: "Ocht",
@@ -59,129 +65,121 @@ export default function WhatIsTrykaPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
       />
-      <header className="landing-header">
-        <Link className="landing-header__brand" href="/">
-          <OchtShield className="landing-header__shield" size={22} />
-          <span className="landing-header__wordmark">
-            ocht<em>.</em>
-          </span>
-        </Link>
-        <nav className="landing-header__actions" aria-label="Site">
-          <Link href="/what-is-hyrox">What is HYROX?</Link>
-          <Link href="/what-is-tryka">What is TRYKA?</Link>
-          <Link href="/hyrox-pacing-calculator">Pacing calculator</Link>
-          <Link href="/app?auth=login">Log in</Link>
-          <Link className="btn btn--primary btn--sm" href="/app?auth=signup">
-            Sign up free
-          </Link>
-        </nav>
-      </header>
+      <PublicHeader current="/what-is-tryka" />
 
       <FormatHero
-        eyebrow="Race format guide"
         title="What is TRYKA?"
         dek="Shorter run legs, 8 stations, the same run-station-run structure as HYROX. Here's what sets a TRYKA race apart."
-        photoSrc="/hybrid-racing/tryka-hero.jpg"
-        photoAlt="Rows of rowing ergometers set up on a hybrid-race event floor"
-        ctaHref="/app?auth=signup"
-        ctaLabel="Build my free TRYKA report"
+        photo={{
+          src: "/hybrid-racing/tryka-hero.jpg",
+          alt: "Rows of rowing ergometers set up on a hybrid-race event floor",
+        }}
+        cta={{ href: "/hyrox-pacing-calculator?format=tryka800", label: "Plan my first TRYKA" }}
+        secondaryCta={{ href: "/app?auth=signup", label: "Already raced? Build my free report" }}
       />
 
       <FormatQuickFacts
         facts={[
-          { value: `${totalRunKm}km`, label: "Total running (800 distance)" },
+          { value: "500m / 800m", label: "Run legs" },
           { value: `${format.stations.length}`, label: "Stations" },
-          { value: "500/800", label: "Distance options" },
+          { value: `${totalRunKm}km`, label: "Running in TRYKA 800" },
         ]}
       />
 
       <section className="format-body">
         <h2>How a TRYKA race works</h2>
         <p>
-          TRYKA follows the same basic shape as HYROX — 8 runs alternating
-          with 8 functional-fitness stations, timing chip running
-          continuously through the transitions — but shortens the run legs.
-          TRYKA races come in two distances: TRYKA 800, with 8 runs of 800m
-          each, and TRYKA 500, with 8 runs of 500m each. Total running comes
-          to {getTotalRunDistance(8, "tryka800", "km")}km or{" "}
-          {getTotalRunDistance(8, "tryka500", "km")}km depending on which
-          distance you enter, against HYROX&apos;s 8km.
+          TRYKA follows the same shape as HYROX: 8 runs alternating with 8 functional-fitness
+          stations, with your chip timing straight through every transition. What changes is
+          the running. TRYKA 800 has 8 runs of 800m, TRYKA 500 has 8 runs of 500m, so you run{" "}
+          {getTotalRunDistance(8, "tryka800", "km")}km or {getTotalRunDistance(8, "tryka500", "km")}km
+          in total against HYROX&apos;s 8km.
         </p>
         <p>
-          The station lineup is also different from HYROX — TRYKA reorders
-          and relabels several of the movements (a longer SkiErg opener,
-          rowing and sled work later in the race) rather than reusing
-          HYROX&apos;s exact station order. TRYKA events currently run in
-          Ireland, the UK, and Portugal, including RDS Dublin, London, and
-          Lisbon.
+          The stations change too. TRYKA opens with the same 1,000m SkiErg, then brings the
+          farmers carry forward, adds ram thrusters, moves the sleds to the middle of the race
+          and finishes on burpee broad jumps instead of wall balls. TRYKA events currently run
+          in Ireland, the UK and Portugal, including RDS Dublin, London and Lisbon.
         </p>
       </section>
 
-      <FormatStationGrid
-        heading={`The ${format.stations.length} TRYKA stations (800 distance)`}
-        stations={format.stations.map((station) => ({
-          label: station.label,
-          description: trykaStationDescriptions[station.key] ?? station.guidance,
-        }))}
+      <FormatRaceSequence
+        heading={`The ${format.stations.length} TRYKA stations, in race order`}
+        raceFormat="tryka800"
+        descriptions={trykaStationDescriptions}
       />
 
-      <section className="format-body format-body--callout">
+      <section className="format-body">
         <h2>TRYKA vs HYROX</h2>
         <p>
-          Ocht also supports <Link href="/what-is-hyrox">HYROX</Link>, the
-          longer-running, more established hybrid-race format. If
-          you&apos;re deciding which to try first, TRYKA&apos;s shorter run
-          legs put relatively more weight on the stations and transitions;
-          HYROX&apos;s full 1km legs put more weight on sustained running
-          pace. See the HYROX guide for the full comparison.
+          <Link href="/what-is-hyrox">HYROX</Link> is the longer-established format, with full
+          1km run legs. Shorter legs put relatively more of a TRYKA race on the stations and
+          transitions; HYROX puts more weight on sustained running pace.
         </p>
+        <FormatComparison highlight="tryka" />
       </section>
 
       <section className="format-body">
         <h2>Who TRYKA is for</h2>
         <p>
-          TRYKA&apos;s shorter run legs make it a reasonable first hybrid
-          race for athletes coming from a strength or CrossFit-style
-          background rather than a running background, since less of the
-          race is spent on sustained aerobic running. It&apos;s also a good
-          fit if you&apos;ve already done HYROX and want to see how a
-          different run-to-station ratio changes your pacing decisions.
+          The shorter runs make TRYKA a good first hybrid race if you come from strength or
+          CrossFit-style training rather than running, since less of the race is sustained
+          aerobic work. It&apos;s also a good next step after HYROX, to see how a different
+          run-to-station ratio changes your pacing.
         </p>
       </section>
 
       <section className="format-body">
         <h2>Training for TRYKA</h2>
         <p>
-          Because the run legs are shorter, transitions make up a larger
-          share of total race time than in HYROX — practising fast entries
-          and exits at each station matters more here, not less. Interval
-          work at race-leg distance (500m or 800m repeats) paired with the
-          specific TRYKA station movements, done back-to-back rather than in
-          isolation, is the closest training analogue to what the race
-          actually demands.
+          With shorter runs, transitions make up a bigger share of your time than in HYROX, so
+          practising fast entries and exits at each station pays off. Intervals at race-leg
+          distance (500m or 800m repeats) done back to back with the TRYKA station movements are
+          the closest training match to race day.
+        </p>
+        <p>
+          <Link href="/hyrox-pacing-calculator?format=tryka800">Ocht&apos;s pacing calculator</Link>{" "}
+          plans every run and station for TRYKA 800 and 500, and Ocht&apos;s report shows where
+          your time went afterwards.
         </p>
       </section>
 
-      <section className="format-body">
+      <section className="format-body format-faq">
         <h2>Frequently asked questions</h2>
-        <h3>What&apos;s the difference between TRYKA 500 and TRYKA 800?</h3>
-        <p>
-          The run leg distance — 500m or 800m per leg, 8 legs total either
-          way. Everything else about the format stays the same.
-        </p>
-        <h3>Is TRYKA easier than HYROX?</h3>
-        <p>
-          Not necessarily easier — just different. Less total running means
-          more of the race is decided at the stations and in transitions.
-        </p>
-        <h3>Where are TRYKA races held?</h3>
-        <p>
-          Current events include RDS Dublin (Ireland), London (UK), and
-          Lisbon (Portugal).
-        </p>
+        <details>
+          <summary>What&apos;s the difference between TRYKA 500 and TRYKA 800?</summary>
+          <p>
+            Only the run legs: 500m or 800m each, 8 legs either way. The stations and their
+            order stay the same.
+          </p>
+        </details>
+        <details>
+          <summary>How long does a TRYKA race take?</summary>
+          <p>
+            Ocht estimates a mid-pack TRYKA 800 finish at about {formatTime(typicalFinish)} and
+            TRYKA 500 at about {formatTime(typicalFinishSeconds("tryka500"))}. TRYKA publishes less
+            split data than HYROX, so treat these as estimates.
+          </p>
+        </details>
+        <details>
+          <summary>Is TRYKA easier than HYROX?</summary>
+          <p>
+            Not easier, just different. Less running means more of the race is decided at the
+            stations and in the transitions.
+          </p>
+        </details>
+        <details>
+          <summary>Where are TRYKA races held?</summary>
+          <p>Current events include RDS Dublin (Ireland), London (UK) and Lisbon (Portugal).</p>
+        </details>
       </section>
 
-      <LandingFooterCta />
+      <LandingFooterCta
+        heading="Raced already? See where the time went."
+        body="Log your splits and Ocht shows which run or station cost you the most. Free, no card."
+        primary={{ href: "/app?auth=signup", label: "Build my free report" }}
+        secondary={{ href: "/hyrox-pacing-calculator?format=tryka800", label: "Or plan your first race" }}
+      />
     </main>
   );
 }

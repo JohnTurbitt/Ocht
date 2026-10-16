@@ -44,6 +44,7 @@ import {
 import { TargetSimulator } from "./TargetSimulator";
 import { CollectionPoster, type CollectionHeadline } from "./CollectionPosters";
 import type { Patch, PatchCollection } from "@/lib/patches";
+import type { Chapter } from "@/lib/tain";
 
 // The race charts pull in Recharts; split them out so the workspace's first
 // load doesn't carry the charting library before there is a race to chart.
@@ -81,6 +82,11 @@ type ReportPanelProps = {
   patchCollection: PatchCollection;
   /** The patch this report stitched, when it was an official race. */
   currentPatch: Patch | null;
+  /** The Táin chapter this report sealed, for the chapter poster. */
+  sealedChapter: Chapter | null;
+  sealedChapterIndex: number;
+  chapterRace: string | null;
+  tainEarnedCount: number;
 };
 
 type StudioHeadline = PosterHeadline | CollectionHeadline;
@@ -117,6 +123,7 @@ const POSTER_HEADLINES: { id: StudioHeadline; label: string }[] = [
   { id: "pbs", label: "Personal bests" },
   { id: "patch", label: "New patch" },
   { id: "panel", label: "Patch panel" },
+  { id: "chapter", label: "Chapter sealed" },
 ];
 
 const UNAVAILABLE_REASONS: Partial<Record<StudioHeadline, string>> = {
@@ -124,6 +131,7 @@ const UNAVAILABLE_REASONS: Partial<Record<StudioHeadline, string>> = {
   pbs: "No personal bests in this race",
   patch: "Mark this as an official race to stitch a patch",
   panel: "Your panel is empty until you save an official race",
+  chapter: "This race didn't seal a chapter of the Táin",
 };
 const POSTER_SIZE_ORDER: PosterSize[] = ["story", "post", "square"];
 
@@ -143,6 +151,10 @@ export function ReportPanel({
   trainingContext,
   patchCollection,
   currentPatch,
+  sealedChapter,
+  sealedChapterIndex,
+  chapterRace,
+  tainEarnedCount,
 }: ReportPanelProps) {
   const reportCaptureRef = useRef<HTMLElement>(null);
   const jumpNavRef = useRef<HTMLElement>(null);
@@ -355,11 +367,14 @@ export function ReportPanel({
     (id === "gap" && analysis.targetSeconds <= 0) ||
     (id === "pbs" && posterPbs.length === 0) ||
     (id === "patch" && !currentPatch) ||
-    (id === "panel" && patchCollection.patches.length === 0);
+    (id === "panel" && patchCollection.patches.length === 0) ||
+    (id === "chapter" && !sealedChapter);
   // Fall back to the finish poster if the chosen headline has no data.
   const activeHeadline = headlineUnavailable(posterHeadline) ? "finish" : posterHeadline;
   const collectionHeadline: CollectionHeadline | null =
-    activeHeadline === "patch" || activeHeadline === "panel" ? activeHeadline : null;
+    activeHeadline === "patch" || activeHeadline === "panel" || activeHeadline === "chapter"
+      ? activeHeadline
+      : null;
 
   // Free the previous photo's object URL when it changes or the panel unmounts.
   useEffect(() => {
@@ -919,6 +934,10 @@ export function ReportPanel({
                         size={posterSize}
                         patch={currentPatch}
                         collection={patchCollection}
+                        chapter={sealedChapter}
+                        chapterIndex={sealedChapterIndex}
+                        chapterRace={chapterRace}
+                        tainEarnedCount={tainEarnedCount}
                         athleteName={athleteName}
                         avatarColor={avatarColor}
                         avatarIcon={avatarIcon}
@@ -1138,6 +1157,10 @@ export function ReportPanel({
               size={posterSize}
               patch={currentPatch}
               collection={patchCollection}
+              chapter={sealedChapter}
+              chapterIndex={sealedChapterIndex}
+              chapterRace={chapterRace}
+              tainEarnedCount={tainEarnedCount}
               athleteName={athleteName}
               avatarColor={avatarColor}
               avatarIcon={avatarIcon}

@@ -8,14 +8,16 @@ import { AvatarMark } from "./AvatarMark";
 import { OchtShield } from "./OchtShield";
 import { PatchArt, patchMonth } from "./PatchArt";
 import { PatchBoard, patchTitle } from "./PatchPanel";
-import { POSTER_SIZES, type PosterSize } from "./ShareCards";
+import { TainPosterArt } from "./TainMap";
+import type { Chapter } from "@/lib/tain";
+import { POSTER_SHIELD_FILLS, POSTER_SIZES, type PosterSize } from "./ShareCards";
 
 // Share posters for the patch collection: one patch close-up after a race,
 // and the whole panel as a season recap. Same frame as the race poster
 // (brand row, headline, mono footer, fixed export palette) so they read as
 // one family in the share studio.
 
-export type CollectionHeadline = "patch" | "panel";
+export type CollectionHeadline = "patch" | "panel" | "chapter";
 
 type CollectionPosterProps = {
   headline: CollectionHeadline;
@@ -27,7 +29,15 @@ type CollectionPosterProps = {
   avatarIcon?: string;
   showAthlete?: boolean;
   captureRef?: RefObject<HTMLDivElement | null>;
+  /** For the chapter poster: the chapter this race sealed. */
+  chapter?: Chapter | null;
+  chapterIndex?: number;
+  chapterRace?: string | null;
+  tainEarnedCount?: number;
 };
+
+// Map crop proportions per export size, so the sealed place stays centred.
+const CHAPTER_CROP_ASPECT: Record<PosterSize, number> = { story: 0.9, post: 1.5, square: 2.2 };
 
 function longDate(iso: string) {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
@@ -64,6 +74,10 @@ export function CollectionPoster({
   avatarIcon,
   showAthlete = true,
   captureRef,
+  chapter = null,
+  chapterIndex = 0,
+  chapterRace = null,
+  tainEarnedCount = 0,
 }: CollectionPosterProps) {
   const initial = athleteName?.trim().charAt(0).toUpperCase() || "";
   const { patches, milestone } = collection;
@@ -82,6 +96,7 @@ export function CollectionPoster({
     size === "square" ? (tiles <= 3 ? 3 : tiles <= 8 ? 4 : 5) : tiles <= 4 ? 2 : tiles <= 9 ? 3 : 4;
   const remaining = Math.max(0, fullPanelSize - patches.length);
   const showPatch = headline === "patch" && patch;
+  const showChapter = headline === "chapter" && chapter;
 
   return (
     <div
@@ -100,7 +115,7 @@ export function CollectionPoster({
 
       <div className="race-poster__top">
         <span className="race-poster__brand">
-          <OchtShield size={50} />
+          <OchtShield size={50} fills={POSTER_SHIELD_FILLS} />
           <span>
             ocht<em>.</em>
           </span>
@@ -115,7 +130,37 @@ export function CollectionPoster({
         ) : null}
       </div>
 
-      {showPatch ? (
+      {showChapter ? (
+        <>
+          <div className="collection-poster__visual chapter-poster__visual">
+            <div className="chapter-poster__map">
+              <TainPosterArt
+                earnedCount={tainEarnedCount}
+                focusIndex={chapterIndex}
+                aspect={CHAPTER_CROP_ASPECT[size]}
+              />
+            </div>
+          </div>
+          <div className="race-poster__headline">
+            <span className="race-poster__eyebrow">Chapter sealed · the Táin</span>
+            <div className="chapter-poster__head">
+              <span className="chapter-poster__num">{chapter.numeral}</span>
+              <h2 className="race-poster__hero race-poster__hero--word">{chapter.title}</h2>
+            </div>
+            <p className="chapter-poster__quote">{chapter.story.split(". ")[0]}.</p>
+            {chapterRace ? <div className="race-poster__sub">{chapterRace}</div> : null}
+          </div>
+          <div className="race-poster__bottom">
+            <div className="race-poster__foot">
+              <span>
+                {chapter.place}
+                {chapter.earnedAt ? ` · ${longDate(chapter.earnedAt)}` : ""}
+              </span>
+              <b>{tainEarnedCount} of 8 chapters</b>
+            </div>
+          </div>
+        </>
+      ) : showPatch ? (
         <>
           <div className="collection-poster__visual">
             <div className="collection-poster__patch">

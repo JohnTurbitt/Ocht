@@ -24,6 +24,9 @@ export const POSTER_SIZES: Record<PosterSize, { label: string; height: number }>
 
 export type PosterPb = { label: string; time: string };
 
+/** The shield's export colours: fixed poster palette, not the app theme. */
+export const POSTER_SHIELD_FILLS = { body: "#c8ff2e", glyph: "#10170a" };
+
 // Export palette for the SVG waveform (presentation attributes take literal
 // colours so html-to-image and Safari render them reliably).
 const WAVE_COLORS = { strong: "#60c878", steady: "#e3a94a", leak: "#f06b5d" } as const;
@@ -137,7 +140,9 @@ function HeadlineContent({
             <p className="race-poster__hero">+{formatTime(target.gapSeconds)}</p>
           )}
           <div className="race-poster__sub">
-            Finished in {formatTime(finishSeconds)}
+            {analysis.targetBasis === "estimated"
+              ? `~${formatTime(analysis.chipFinishSeconds)} est. chip time`
+              : `Finished in ${formatTime(analysis.chipFinishSeconds || finishSeconds)}`}
             {!target.onTarget && target.reachableSeconds > 0 ? (
               <span className="race-poster__pill race-poster__pill--good">
                 {formatTime(target.reachableSeconds)} within reach
@@ -202,7 +207,9 @@ function HeadlineContent({
                     : "race-poster__pill race-poster__pill--bad"
                 }
               >
-                {target.onTarget ? "On target" : `+${formatTime(target.gapSeconds)} vs target`}
+                {target.onTarget
+                  ? "On target"
+                  : `+${formatTime(target.gapSeconds)} vs target${analysis.targetBasis === "estimated" ? " (est. chip)" : ""}`}
               </span>
             ) : null}
             {analysis.archetype.label}
@@ -264,7 +271,7 @@ export function RacePoster({
 
       <div className="race-poster__top">
         <span className="race-poster__brand">
-          <OchtShield size={50} />
+          <OchtShield size={50} fills={POSTER_SHIELD_FILLS} />
           <span>
             ocht<em>.</em>
           </span>

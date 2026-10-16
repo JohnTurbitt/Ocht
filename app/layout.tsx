@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Mono, Inter, Saira_Condensed } from "next/font/google";
+import { DM_Mono, IM_Fell_English, Inter, Saira_Condensed, Uncial_Antiqua } from "next/font/google";
 import { ConsentedAnalytics } from "@/components/ConsentedAnalytics";
 import { CookieBanner } from "@/components/CookieBanner";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -27,6 +27,22 @@ const monoFont = DM_Mono({
   display: "swap",
   variable: "--font-mono",
   weight: ["400", "500"],
+});
+// Lettering for the Táin map only; not preloaded, so other pages don't pay for it.
+const uncialFont = Uncial_Antiqua({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-uncial",
+  weight: "400",
+  preload: false,
+});
+const fellFont = IM_Fell_English({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-fell",
+  weight: "400",
+  style: ["normal", "italic"],
+  preload: false,
 });
 const themeScript = `
 (function () {
@@ -106,7 +122,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body
-        className={`${bodyFont.variable} ${displayFont.variable} ${monoFont.variable}`}
+        className={`${bodyFont.variable} ${displayFont.variable} ${monoFont.variable} ${uncialFont.variable} ${fellFont.variable}`}
       >
         {children}
         <OnboardingGate />

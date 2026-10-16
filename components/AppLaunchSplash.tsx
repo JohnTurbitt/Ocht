@@ -95,11 +95,14 @@ export function AppLaunchSplash({ ready, onDone, score, tierLabel }: AppLaunchSp
       </div>
       <div className="app-splash__tagline">8 stations · 8 runs · 1 race</div>
 
-      {score !== undefined && tierLabel !== undefined && (
+      {/* The tier row keeps its space while the score loads, so the logo never jumps. */}
+      {score !== undefined && tierLabel !== undefined ? (
         <div className="app-splash__tier" aria-label={`${tierLabel} score ${score}`}>
           <span className="app-splash__tier-label">{tierLabel.toUpperCase()}</span>
           <span className="app-splash__tier-score">{score}</span>
         </div>
+      ) : (
+        <div className="app-splash__tier app-splash__tier--pending" aria-hidden="true" />
       )}
 
       <div className="app-splash__dots" aria-hidden="true">

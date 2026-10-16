@@ -27,6 +27,8 @@ import { ReportGenerationOverlay } from "@/components/ReportGenerationOverlay";
 import { ResultsReveal } from "@/components/ResultsReveal";
 import { PatchPanel } from "@/components/PatchPanel";
 import { buildPatchCollection, patchForReport } from "@/lib/patches";
+import { buildTainProgress, chaptersSealedBy } from "@/lib/tain";
+import { TainMap } from "@/components/TainMap";
 import {
   RaceEvent,
   RaceEventDraft,
@@ -46,6 +48,7 @@ import {
   StationKey,
   buildAnalysis,
   formatTime,
+  parseTime,
   tierFor,
 } from "@/lib/analysis";
 import { calculateRaceReadiness } from "@/lib/readiness";
@@ -192,7 +195,7 @@ export default function Home() {
   const [officialRace, setOfficialRace] = useState<RaceEventDraft>(emptyRaceEventDraft);
   // The saved report on screen, so the share studio can find its patch.
   const [currentReportId, setCurrentReportId] = useState<string | null>(null);
-  const [recordsView, setRecordsView] = useState<"bests" | "patches">("bests");
+  const [recordsView, setRecordsView] = useState<"bests" | "patches" | "tain">("bests");
   // Reports the athlete said "Not this time" to, for this visit only.
   const [officialPromptDismissed, setOfficialPromptDismissed] = useState<string[]>([]);
   const [level, setLevel] = useState<Level>(initialEmptyReportPreset.level);
@@ -244,6 +247,7 @@ export default function Home() {
     setShowResultsReveal,
     revealIsPb,
     revealPatch,
+    revealChapters,
     generateAndSaveReport,
   } = useReportGeneration({
     user,
@@ -303,6 +307,19 @@ export default function Home() {
   );
 
   const patchCollection = useMemo(() => buildPatchCollection(savedReports), [savedReports]);
+  const tainProgress = useMemo(() => buildTainProgress(savedReports), [savedReports]);
+  // The latest chapter the report on screen sealed, for its share poster.
+  const currentSealedChapter = chaptersSealedBy(tainProgress, currentReportId).at(-1) ?? null;
+
+  // "HYROX Glasgow, 1:27:52" for the race behind a patch or chapter.
+  function describeRace(reportId: string) {
+    const report = savedReports.find((item) => item.id === reportId);
+    if (!report) return null;
+    const finish = formatTime(parseTime(report.officialFinishTime) || report.finishSeconds);
+    return report.raceEvent
+      ? `${report.raceEvent.series} ${report.raceEvent.name}, ${finish}`
+      : `Training race, ${finish}`;
+  }
   const currentReport = savedReports.find((report) => report.id === currentReportId) ?? null;
   const canMarkOfficial = Boolean(
     currentReport &&
@@ -1321,11 +1338,12 @@ export default function Home() {
   return (
     <main>
       <header className="site-header">
-        <Link className="site-header__brand" href="/" aria-label="Ocht home">
+        <Link className="site-header__brand" href="/">
           <OchtShield className="site-header__shield" size={26} />
           <span className="site-header__wordmark">
             ocht<em>.</em>
           </span>
+          <span className="sr-only"> home</span>
         </Link>
         <nav className="site-header__nav" aria-label="Race calendar and guides">
           <UpcomingEventsMenu />
@@ -1355,7 +1373,8 @@ export default function Home() {
         </div>
       </header>
 
-      {activeTab === "new" && !(isExperiencedUser && savedReports[0]) ? (
+      {/* Wait for the session so returning athletes never see the hero flash and collapse. */}
+      {!authLoading && activeTab === "new" && !(isExperiencedUser && savedReports[0]) ? (
         <Hero
           showHints={showHints}
           onAnalyse={handleCreateOnboardingReport}
@@ -1369,7 +1388,7 @@ export default function Home() {
         />
       ) : null}
 
-      {user && !onboardingDismissed ? (
+      {!authLoading && user && !onboardingDismissed ? (
         <OnboardingChecklist
           user={user}
           savedReportCount={savedReports.length}
@@ -1632,6 +1651,12 @@ export default function Home() {
                   trainingContext={trainingContext}
                   patchCollection={patchCollection}
                   currentPatch={patchForReport(patchCollection, currentReportId)}
+                  sealedChapter={currentSealedChapter}
+                  sealedChapterIndex={
+                    currentSealedChapter ? tainProgress.chapters.indexOf(currentSealedChapter) : 0
+                  }
+                  chapterRace={currentReportId ? describeRace(currentReportId) : null}
+                  tainEarnedCount={tainProgress.earnedCount}
                 />
               ) : (
                 <div className="empty-state empty-state--report">
@@ -1673,6 +1698,7 @@ export default function Home() {
                 [
                   ["bests", "Bests"],
                   ["patches", "Patches"],
+                  ["tain", "Táin"],
                 ] as const
               ).map(([view, label]) => (
                 <button
@@ -1686,7 +1712,16 @@ export default function Home() {
                 </button>
               ))}
             </nav>
-            {recordsView === "patches" ? (
+            {recordsView === "tain" ? (
+              <TainMap
+                progress={tainProgress}
+                describeRace={describeRace}
+                onOpenReport={(reportId) => {
+                  const report = savedReports.find((item) => item.id === reportId);
+                  if (report) loadReport(report);
+                }}
+              />
+            ) : recordsView === "patches" ? (
               <PatchPanel
                 collection={patchCollection}
                 onOpenReport={(reportId) => {
@@ -1790,6 +1825,12 @@ export default function Home() {
           analysis={analysis}
           isNewPB={revealIsPb}
           patch={revealPatch}
+          chapters={revealChapters}
+          onViewMap={() => {
+            setShowResultsReveal(false);
+            setRecordsView("tain");
+            selectTab("records");
+          }}
           onViewPatches={openPatchPanel}
           onMarkOfficial={
             canMarkOfficial

@@ -173,7 +173,13 @@ function DraggablePatch({
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    // Capture keeps the drag when the finger leaves the patch; it can throw
+    // for a pointer that's already gone, which mustn't abort the drag.
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Carry on without capture.
+    }
     const p = physics.current;
     const box = event.currentTarget.getBoundingClientRect();
     p.down = { px: event.clientX, py: event.clientY, ox: event.clientX - p.x, oy: event.clientY - p.y };

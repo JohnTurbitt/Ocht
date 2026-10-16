@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { OchtShield } from "@/components/OchtShield";
+import { PublicHeader } from "@/components/PublicHeader";
 import { LandingHero } from "@/components/landing/LandingHero";
 import { LandingHowItWorks } from "@/components/landing/LandingHowItWorks";
 import { LandingFeatureHighlight } from "@/components/landing/LandingFeatureHighlight";
@@ -24,23 +23,7 @@ export default function LandingPage() {
           __html: JSON.stringify(softwareApplicationJsonLd),
         }}
       />
-      <header className="landing-header">
-        <Link className="landing-header__brand" href="/">
-          <OchtShield className="landing-header__shield" size={22} />
-          <span className="landing-header__wordmark">
-            ocht<em>.</em>
-          </span>
-        </Link>
-        <nav className="landing-header__actions" aria-label="Site">
-          <Link href="/what-is-hyrox">What is HYROX?</Link>
-          <Link href="/what-is-tryka">What is TRYKA?</Link>
-          <Link href="/hyrox-pacing-calculator">Pacing calculator</Link>
-          <Link href="/app?auth=login">Log in</Link>
-          <Link className="btn btn--primary btn--sm" href="/app?auth=signup">
-            Sign up free
-          </Link>
-        </nav>
-      </header>
+      <PublicHeader />
 
       <LandingHero />
       <LandingHowItWorks />

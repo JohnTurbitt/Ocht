@@ -280,7 +280,12 @@ summary.training-context-input__header:focus-visible {
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: #FC5200;
+  // Strava orange, shaded per theme so the label clears 4.5:1 on either field.
+  color: #a8360a;
+
+  [data-theme="dark"] & {
+    color: #ff6a1f;
+  }
   white-space: nowrap;
   padding: 5px 10px;
   border: 1px solid color-mix(in srgb, #FC5200 35%, transparent);

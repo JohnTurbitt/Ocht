@@ -5,6 +5,7 @@ import { Analysis, formatTime } from "@/lib/analysis";
 import { calculateRaceReadiness, readinessLabel } from "@/lib/readiness";
 import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
 import type { Patch } from "@/lib/patches";
+import type { Chapter } from "@/lib/tain";
 import { CountUp } from "./CountUp";
 import { PatchArt } from "./PatchArt";
 import { patchTitle } from "./PatchPanel";
@@ -15,6 +16,9 @@ type ResultsRevealProps = {
   isNewPB?: boolean;
   /** The patch this race stitched, when it was an official race. */
   patch?: Patch | null;
+  /** Táin chapters this race sealed. */
+  chapters?: Chapter[];
+  onViewMap?: () => void;
   onClose: () => void;
   onViewArchetype: () => void;
   onViewPatches?: () => void;
@@ -26,6 +30,8 @@ export function ResultsReveal({
   analysis,
   isNewPB = false,
   patch = null,
+  chapters = [],
+  onViewMap,
   onClose,
   onViewArchetype,
   onViewPatches,
@@ -118,6 +124,28 @@ export function ResultsReveal({
             ) : null}
           </div>
         </div>
+
+        {chapters.length > 0 ? (
+          <div className="results-reveal__chapter">
+            <span className="results-reveal__chapter-num" aria-hidden="true">
+              {chapters[chapters.length - 1].numeral}
+            </span>
+            <div>
+              <span>
+                {chapters.length > 1
+                  ? `${chapters.length} chapters sealed · the Táin`
+                  : `Chapter ${chapters[0].numeral} sealed · the Táin`}
+              </span>
+              <strong>{chapters[chapters.length - 1].title}</strong>
+              <p>{chapters[chapters.length - 1].place}</p>
+              {onViewMap ? (
+                <button className="btn btn--secondary btn--sm" type="button" onClick={onViewMap}>
+                  See the map
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         {patch ? (
           <div className="results-reveal__patch">

@@ -15,6 +15,7 @@ import { groupKeyForReport, isNewPersonalBest } from "@/lib/progress";
 import { TrainingContext, hasTrainingContext } from "@/lib/trainingContext";
 import type { RaceEvent } from "@/lib/raceEvent";
 import { buildPatchCollection, patchForReport, type Patch } from "@/lib/patches";
+import { buildTainProgress, chaptersSealedBy, type Chapter } from "@/lib/tain";
 import { trackEvent } from "@/lib/analytics";
 import type { ToastMessage } from "@/components/Toast";
 
@@ -65,6 +66,8 @@ export function useReportGeneration({
   const [revealIsPb, setRevealIsPb] = useState(false);
   // The patch this report stitched, when it was an official race.
   const [revealPatch, setRevealPatch] = useState<Patch | null>(null);
+  // Táin chapters this report sealed, for the "chapter sealed" moment.
+  const [revealChapters, setRevealChapters] = useState<Chapter[]>([]);
 
   async function generateAndSaveReport(input: GenerateReportInput) {
     const {
@@ -172,6 +175,7 @@ export function useReportGeneration({
     setRevealPatch(
       patchForReport(buildPatchCollection(nextReports), nextReports[0].id),
     );
+    setRevealChapters(chaptersSealedBy(buildTainProgress(nextReports), nextReports[0].id));
     setShowResultsReveal(true);
     setSavedReports(nextReports);
     trackEvent("report_generated", {
@@ -194,6 +198,7 @@ export function useReportGeneration({
     setShowResultsReveal,
     revealIsPb,
     revealPatch,
+    revealChapters,
     generateAndSaveReport,
   };
 }

@@ -350,26 +350,28 @@
   line-height: 1.5;
 }
 
+// Two numbers beside the hero: stacked, each taking half its height, so
+// neither tile stretches into empty space. Phones put them side by side.
 .race-cockpit__stats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: 1fr;
   gap: 12px;
-  align-items: stretch;
 }
 
 .race-cockpit__stat {
   display: grid;
-  min-height: 118px;
+  min-height: 0;
   min-width: 0;
-  align-content: space-between;
-  gap: 8px;
-  padding: 14px;
+  align-content: center;
+  gap: 6px;
+  padding: 14px 16px;
   text-align: left;
 }
 
 .race-cockpit__stats strong {
   color: var(--ink);
-  font-size: clamp(1rem, 1.75vw, 1.42rem);
+  font-size: clamp(1.5rem, 2.8vw, 2.3rem);
   font-variant-numeric: tabular-nums;
   line-height: 1.06;
   max-width: 100%;
