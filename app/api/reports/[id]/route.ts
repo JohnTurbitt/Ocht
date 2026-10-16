@@ -107,6 +107,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         stationSplits: updated.stationSplits as Record<StationKey, string>,
         trainingContext: updated.trainingContext,
         raceEvent: updated.raceEvent,
+        officialFinishTime: updated.officialFinishTime,
         finishSeconds: updated.finishSeconds,
         predictedTargetSeconds: updated.predictedTargetSeconds,
         topLeakLabel: updated.topLeakLabel,

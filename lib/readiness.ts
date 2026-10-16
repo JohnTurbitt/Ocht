@@ -1,4 +1,4 @@
-import { formatTime, levelLabels, type Analysis } from "./analysis";
+import { TYPICAL_ROXZONE_RATIO, formatTime, levelLabels, type Analysis } from "./analysis";
 import { getRaceFormatOption, runPaceSecPerKm } from "./raceFormats";
 
 // Readiness is a profile against the benchmark for the athlete's own level.
@@ -17,7 +17,6 @@ const ROXZONE_POINTS_PER_PERCENT = 4;
 // What "on par" looks like for the self-relative axes.
 const TYPICAL_FADE_RATIO = 0.05;
 const TYPICAL_RUN_VARIATION_RATIO = 0.03;
-const TYPICAL_ROXZONE_RATIO = 0.08;
 
 export type ReadinessAxisKey = "engine" | "stations" | "durability" | "pacing" | "roxzone";
 

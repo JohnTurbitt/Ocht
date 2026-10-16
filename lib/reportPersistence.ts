@@ -14,6 +14,8 @@ export type PersistableReportInput = {
   stationSplits: Record<StationKey, string>;
   trainingContext?: TrainingContext;
   raceEvent?: RaceEvent;
+  /** The chip time, when the athlete entered it. */
+  officialFinishTime?: string;
   analysis: Analysis;
 };
 
@@ -26,6 +28,7 @@ export type PersistableRaceReport = {
   stationSplits: Record<StationKey, string>;
   trainingContext?: TrainingContext;
   raceEvent?: RaceEvent;
+  officialFinishTime?: string;
   finishSeconds: number;
   predictedTargetSeconds: number;
   topLeakLabel: string;
@@ -34,13 +37,14 @@ export type PersistableRaceReport = {
 
 export type PersistedReportSummary = Omit<
   PersistableRaceReport,
-  "analysisSnapshot" | "raceFormat" | "trainingContext" | "raceEvent"
+  "analysisSnapshot" | "raceFormat" | "trainingContext" | "raceEvent" | "officialFinishTime"
 > & {
   id: string;
   createdAt: Date | string;
   raceFormat?: RaceFormat;
   trainingContext?: unknown;
   raceEvent?: unknown;
+  officialFinishTime?: string | null;
   analysisSnapshot?: unknown;
 };
 
@@ -67,6 +71,7 @@ export function toPersistableRaceReport({
   stationSplits,
   trainingContext,
   raceEvent,
+  officialFinishTime,
   analysis,
 }: PersistableReportInput): PersistableRaceReport {
   return {
@@ -78,6 +83,7 @@ export function toPersistableRaceReport({
     stationSplits,
     trainingContext,
     raceEvent,
+    officialFinishTime: officialFinishTime || undefined,
     finishSeconds: analysis.finishSeconds,
     predictedTargetSeconds: analysis.predictedTargetSeconds,
     topLeakLabel: analysis.topLeaks[0]?.label ?? "",
@@ -126,6 +132,7 @@ export function toSavedReport(report: PersistedReportSummary): SavedReport {
     stationSplits: report.stationSplits,
     trainingContext: sanitizeTrainingContext(report.trainingContext),
     raceEvent: sanitizeRaceEvent(report.raceEvent),
+    officialFinishTime: report.officialFinishTime || undefined,
     finishSeconds: report.finishSeconds,
     predictedTargetSeconds: report.predictedTargetSeconds,
     topLeakLabel: report.topLeakLabel,

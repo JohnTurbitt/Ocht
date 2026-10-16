@@ -1,3 +1,4 @@
+import type { RaceDivision } from "./raceEvent";
 import type { RaceFormat } from "./raceFormats";
 
 export type Level = "starter" | "competitive" | "elite";
@@ -69,8 +70,30 @@ export type AthleteArchetype = {
   confidence: "low" | "medium" | "high";
 };
 
+/**
+ * What the target is compared against. Targets are chip times, so a race's
+ * moving time (the sum of its splits) would understate the gap by the whole
+ * Roxzone. "official": the entered chip time. "estimated": moving time plus a
+ * typical Roxzone share. "moving": custom races, which have no Roxzone.
+ */
+export type TargetBasis = "official" | "estimated" | "moving";
+
+/**
+ * Doubles and relay partners share the station work, so their station splits
+ * run well under solo times. Derived from 2025/26 typical finishes: Doubles
+ * Men 1:16:16 vs Open Men 1:27:49, with the runs still done in full, leaves
+ * the stations at roughly 70% of solo. Approximate until per-division station
+ * splits are published.
+ */
+export const TEAM_STATION_FACTOR = 0.7;
+
+/** Typical share of a HYROX/TRYKA finish spent in the Roxzone (transitions). */
+export const TYPICAL_ROXZONE_RATIO = 0.08;
+
 export type Analysis = {
   raceFormat: RaceFormat;
+  /** Open/Pro race solo; Doubles/Relay share stations (see TEAM_STATION_FACTOR). */
+  division: RaceDivision;
   stationDefinitions: Station[];
   level: Level;
   levelLabel: string;
@@ -82,6 +105,9 @@ export type Analysis = {
   hasRoxzone: boolean;
   archetype: AthleteArchetype;
   targetSeconds: number;
+  /** The finish the target is measured against; see TargetBasis. */
+  chipFinishSeconds: number;
+  targetBasis: TargetBasis;
   targetGapSeconds: number;
   totalRunSeconds: number;
   totalStationSeconds: number;
@@ -119,11 +145,16 @@ export const levelLabels: Record<Level, string> = {
   elite: "Elite",
 };
 
+// Station benchmarks are calibrated on public HYROX results for the 2025/26
+// season (709,816 finishes, compiled by RoxHype/RoxTimes), Open Men splits:
+// Elite = top 10%, Starter = the typical (median) finisher, Competitive = the
+// midpoint, roughly the top 25%. No published split data exists yet for
+// women or for runs, so run paces (lib/raceFormats.ts) are unchanged.
 export const stations: Station[] = [
   {
     key: "ski",
     label: "SkiErg",
-    benchmarkSec: { starter: 300, competitive: 255, elite: 225 },
+    benchmarkSec: { starter: 276, competitive: 265, elite: 254 },
     recoverability: 0.38,
     raceImpact: 0.8,
     guidance:
@@ -132,7 +163,7 @@ export const stations: Station[] = [
   {
     key: "sledPush",
     label: "Sled push",
-    benchmarkSec: { starter: 360, competitive: 285, elite: 240 },
+    benchmarkSec: { starter: 190, competitive: 168, elite: 145 },
     recoverability: 0.58,
     raceImpact: 1,
     guidance:
@@ -141,7 +172,7 @@ export const stations: Station[] = [
   {
     key: "sledPull",
     label: "Sled pull",
-    benchmarkSec: { starter: 375, competitive: 300, elite: 255 },
+    benchmarkSec: { starter: 303, competitive: 265, elite: 226 },
     recoverability: 0.6,
     raceImpact: 0.96,
     guidance:
@@ -150,7 +181,7 @@ export const stations: Station[] = [
   {
     key: "burpees",
     label: "Burpee broad jumps",
-    benchmarkSec: { starter: 420, competitive: 330, elite: 285 },
+    benchmarkSec: { starter: 338, competitive: 286, elite: 234 },
     recoverability: 0.62,
     raceImpact: 0.9,
     guidance:
@@ -159,7 +190,7 @@ export const stations: Station[] = [
   {
     key: "row",
     label: "Row",
-    benchmarkSec: { starter: 315, competitive: 260, elite: 235 },
+    benchmarkSec: { starter: 295, competitive: 280, elite: 265 },
     recoverability: 0.34,
     raceImpact: 0.72,
     guidance:
@@ -168,7 +199,7 @@ export const stations: Station[] = [
   {
     key: "farmers",
     label: "Farmers carry",
-    benchmarkSec: { starter: 270, competitive: 210, elite: 180 },
+    benchmarkSec: { starter: 133, competitive: 117, elite: 101 },
     recoverability: 0.54,
     raceImpact: 0.74,
     guidance: "Prioritise grip endurance, fast turns, and clean pick-ups.",
@@ -176,7 +207,7 @@ export const stations: Station[] = [
   {
     key: "lunges",
     label: "Sandbag lunges",
-    benchmarkSec: { starter: 390, competitive: 300, elite: 255 },
+    benchmarkSec: { starter: 322, competitive: 278, elite: 234 },
     recoverability: 0.66,
     raceImpact: 0.94,
     guidance:
@@ -185,7 +216,7 @@ export const stations: Station[] = [
   {
     key: "wallBalls",
     label: "Wall balls",
-    benchmarkSec: { starter: 450, competitive: 360, elite: 300 },
+    benchmarkSec: { starter: 435, competitive: 368, elite: 300 },
     recoverability: 0.72,
     raceImpact: 1,
     guidance:
@@ -255,6 +286,30 @@ function average(values: number[]) {
   }
 
   return values.reduce((total, value) => total + value, 0) / values.length;
+}
+
+/**
+ * Run-to-run swing around the race's own trend line. A steady fade is the
+ * fade's job to report; measuring plain spread would count it twice.
+ */
+function spreadAroundTrend(points: { index: number; seconds: number }[]) {
+  if (points.length < 3) {
+    return standardDeviation(points.map((point) => point.seconds));
+  }
+
+  const meanX = average(points.map((point) => point.index));
+  const meanY = average(points.map((point) => point.seconds));
+  const denominator = points.reduce((total, point) => total + (point.index - meanX) ** 2, 0);
+  const slope =
+    denominator > 0
+      ? points.reduce((total, point) => total + (point.index - meanX) * (point.seconds - meanY), 0) /
+        denominator
+      : 0;
+  const residuals = points.map(
+    (point) => point.seconds - (meanY + slope * (point.index - meanX)),
+  );
+
+  return Math.sqrt(average(residuals.map((value) => value ** 2)));
 }
 
 function standardDeviation(values: number[]) {
@@ -677,7 +732,9 @@ export function buildAnalysis(
   stationDefinitions: Station[] = stations,
   raceFormat: RaceFormat = "hyrox",
   officialFinishTime: string = "",
+  division: RaceDivision = "open",
 ): Analysis {
+  const isTeam = division === "doubles" || division === "relay";
   const runSeconds = runs.map(parseTime);
   const totalRunSeconds = runSeconds.reduce((total, split) => total + split, 0);
   const totalValidRuns = runSeconds.filter((split) => split > 0).length || 8;
@@ -685,7 +742,6 @@ export function buildAnalysis(
   // Blank splits are unknown, not 0:00: leave them out of the halves and the
   // spread, or one missing run reads as a huge fade or pacing swing. Halves
   // follow the race's own run count (custom formats aren't always eight).
-  const enteredRunSeconds = runSeconds.filter((split) => split > 0);
   const runSplitPoint = Math.floor(runSeconds.length / 2);
   const firstHalfRuns = runSeconds.slice(0, runSplitPoint).filter((split) => split > 0);
   const secondHalfRuns = runSeconds.slice(runSplitPoint).filter((split) => split > 0);
@@ -695,12 +751,18 @@ export function buildAnalysis(
     firstHalfRuns.length > 0 && secondHalfRuns.length > 0
       ? Math.max(0, secondHalfRunAvg - firstHalfRunAvg)
       : 0;
-  const runVolatilitySeconds = standardDeviation(enteredRunSeconds);
+  const runVolatilitySeconds = spreadAroundTrend(
+    runSeconds
+      .map((seconds, index) => ({ index, seconds }))
+      .filter((point) => point.seconds > 0),
+  );
 
   const orderedStationResults = stationDefinitions
     .map((station) => {
       const seconds = parseTime(stationSplits[station.key]);
-      const benchmark = station.benchmarkSec[level];
+      const benchmark = Math.round(
+        station.benchmarkSec[level] * (isTeam ? TEAM_STATION_FACTOR : 1),
+      );
       const gap = Math.max(0, seconds - benchmark);
       const confidence = seconds > 0 ? 1 : 0;
       const recoverableSeconds = Math.round(gap * station.recoverability);
@@ -718,7 +780,7 @@ export function buildAnalysis(
       };
     });
   const stationResults = [...orderedStationResults].sort((a, b) => b.score - a.score);
-  const stationBenchmarkSummary = `Station leaks are measured against ${levelLabels[level]} benchmarks. Run fade and pacing volatility are calculated from your own run splits.`;
+  const stationBenchmarkSummary = `Station leaks are measured against ${levelLabels[level]} benchmarks${isTeam ? ", scaled for stations shared with a partner" : ""}. Run fade and pacing volatility are calculated from your own run splits.`;
 
   const totalStationSeconds = stationResults.reduce(
     (total, station) => total + station.seconds,
@@ -726,7 +788,20 @@ export function buildAnalysis(
   );
   const finishSeconds = totalRunSeconds + totalStationSeconds;
   const targetSeconds = parseTime(targetTime);
-  const targetGapSeconds = Math.max(0, finishSeconds - targetSeconds);
+  const officialFinishSeconds = parseTime(officialFinishTime);
+  const targetBasis: TargetBasis =
+    officialFinishSeconds > 0
+      ? "official"
+      : raceFormat === "custom" || finishSeconds <= 0
+        ? "moving"
+        : "estimated";
+  const chipFinishSeconds =
+    targetBasis === "official"
+      ? officialFinishSeconds
+      : targetBasis === "estimated"
+        ? Math.round(finishSeconds / (1 - TYPICAL_ROXZONE_RATIO))
+        : finishSeconds;
+  const targetGapSeconds = Math.max(0, chipFinishSeconds - targetSeconds);
   const runCount = runSeconds.filter((split) => split > 0).length || runs.length || 1;
   const stationCount =
     stationResults.filter((station) => station.seconds > 0).length ||
@@ -734,7 +809,7 @@ export function buildAnalysis(
     1;
   const requiredGainSeconds = targetSeconds > 0 ? targetGapSeconds : 0;
   const requiredGainPercent =
-    finishSeconds > 0 ? requiredGainSeconds / finishSeconds : 0;
+    chipFinishSeconds > 0 ? requiredGainSeconds / chipFinishSeconds : 0;
   const requiredGainPerRunSeconds = requiredGainSeconds / runCount;
   const requiredGainPerStationSeconds = requiredGainSeconds / stationCount;
   const balancedRunGainSeconds = requiredGainSeconds * 0.45 / runCount;
@@ -804,7 +879,7 @@ export function buildAnalysis(
   const primaryLeak = topLeaks[0];
   const targetLine =
     targetSeconds > 0
-      ? `Your entered target is ${formatTime(targetSeconds)}, leaving ${formatTime(targetGapSeconds)} to find.`
+      ? `Against your ${targetBasis === "official" ? "official finish" : targetBasis === "estimated" ? "estimated chip time" : "finish"} of ${formatTime(chipFinishSeconds)}, your ${formatTime(targetSeconds)} target leaves ${formatTime(targetGapSeconds)} to find.`
       : "Add a target finish time to see the exact gap you need to close.";
   const targetPlanSummary =
     targetSeconds > 0 && requiredGainSeconds > 0
@@ -879,7 +954,6 @@ export function buildAnalysis(
     return [runSegment, stationSegment];
   });
 
-  const officialFinishSeconds = parseTime(officialFinishTime);
   const hasRoxzone = officialFinishSeconds > finishSeconds && finishSeconds > 0;
   const roxzoneSeconds = hasRoxzone ? officialFinishSeconds - finishSeconds : 0;
   const roxzoneDenominator =
@@ -933,6 +1007,7 @@ export function buildAnalysis(
 
   return {
     raceFormat,
+    division,
     stationDefinitions,
     level,
     levelLabel: levelLabels[level],
@@ -944,6 +1019,8 @@ export function buildAnalysis(
     hasRoxzone,
     archetype,
     targetSeconds,
+    chipFinishSeconds,
+    targetBasis,
     targetGapSeconds,
     totalRunSeconds,
     totalStationSeconds,

@@ -83,5 +83,24 @@ describe("report persistence mapping", () => {
     expect(saved.stationDefinitions?.map((station) => station.label)).toEqual(["Row 2k", "Carry"]);
     expect(analysis.finishSeconds).toBe(930 + 600);
   });
+
+  it("keeps the official finish through a save and reload", () => {
+    const analysis = buildAnalysis("Chip", "1:20:00", "competitive", initialRuns, initialStations, undefined, "hyrox", "1:31:00");
+    const persisted = toPersistableRaceReport({
+      raceFormat: "hyrox",
+      goal: "Chip",
+      targetTime: "1:20:00",
+      level: "competitive",
+      runs: initialRuns,
+      stationDefinitions: analysis.stationDefinitions,
+      stationSplits: initialStations,
+      officialFinishTime: "1:31:00",
+      analysis,
+    });
+    const saved = toSavedReport({ ...persisted, id: "chip_1", createdAt: "2026-05-01T10:00:00.000Z" });
+
+    expect(persisted.officialFinishTime).toBe("1:31:00");
+    expect(saved.officialFinishTime).toBe("1:31:00");
+  });
 });
 

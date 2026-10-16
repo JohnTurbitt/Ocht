@@ -4,7 +4,9 @@ import {
   buildPaceDecay,
   buildPlaybook,
   buildSplitPlan,
+  buildStationHangover,
   buildStationIndex,
+  buildTimeBudget,
 } from "./playbook";
 import { sampleReportPreset } from "./reportPresets";
 
@@ -54,10 +56,8 @@ describe("buildSplitPlan", () => {
     const analysis = analysisFor();
     const plan = buildSplitPlan(analysis)!;
 
-    // Each split rounds independently, so allow a second per split.
-    expect(Math.abs(plan.planFinishSeconds - analysis.predictedTargetSeconds)).toBeLessThanOrEqual(
-      plan.splits.length,
-    );
+    // Exact, so the plan's "on this race" saving matches the cockpit's gain.
+    expect(plan.planFinishSeconds).toBe(analysis.predictedTargetSeconds);
     expect(plan.splits.at(-1)!.checkpointSeconds).toBe(plan.planFinishSeconds);
   });
 
@@ -79,5 +79,41 @@ describe("buildPlaybook", () => {
     expect(weeks[0].sessions[0].leakLabel).toBe(analysis.topLeaks[0].label);
     expect(weeks.at(-1)!.focus).toBe("Rehearse and sharpen");
     expect(weeks.at(-1)!.sessions.some((session) => session.kind === "Simulation")).toBe(true);
+  });
+});
+
+describe("buildTimeBudget", () => {
+  it("splits the chip time into running, stations and Roxzone", () => {
+    const analysis = buildAnalysis("Budget", "", "competitive", sampleReportPreset.runs, sampleReportPreset.stationSplits, stations, "hyrox", "1:35:00");
+    const budget = buildTimeBudget(analysis)!;
+
+    expect(budget.runSeconds).toBe(analysis.totalRunSeconds);
+    expect(budget.stationSeconds).toBe(analysis.totalStationSeconds);
+    expect(budget.roxzoneSeconds).toBe(5700 - analysis.finishSeconds);
+    expect(budget.roxzoneEstimated).toBe(false);
+    expect(budget.runSeconds + budget.stationSeconds + budget.roxzoneSeconds).toBe(budget.totalSeconds);
+  });
+
+  it("marks Roxzone as estimated without an official finish", () => {
+    expect(buildTimeBudget(analysisFor())!.roxzoneEstimated).toBe(true);
+  });
+});
+
+describe("buildStationHangover", () => {
+  it("measures the run after each station against the race's own trend", () => {
+    // Steady 5:00 runs, except the one after sled push (run 3) is 20s slow.
+    const runs = ["5:00", "5:00", "5:20", "5:00", "5:00", "5:00", "5:00", "5:00"];
+    const analysis = buildAnalysis("Hangover", "", "competitive", runs, sampleReportPreset.stationSplits, stations, "hyrox");
+    const hangover = buildStationHangover(analysis);
+    const worst = [...hangover].sort((a, b) => b.deltaSeconds - a.deltaSeconds)[0];
+
+    expect(hangover).toHaveLength(7);
+    expect(worst.label).toBe("Sled push");
+    expect(worst.deltaSeconds).toBeGreaterThan(15);
+  });
+
+  it("needs at least four runs to fit a trend", () => {
+    const analysis = buildAnalysis("Short", "", "competitive", ["5:00", "5:10", "", "", "", "", "", ""], sampleReportPreset.stationSplits, stations, "hyrox");
+    expect(buildStationHangover(analysis)).toEqual([]);
   });
 });

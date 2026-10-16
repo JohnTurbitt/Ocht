@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildAnalysis, formatTime, levelLabels, parseTime } from "@/lib/analysis";
-import { getRaceFormatStations } from "@/lib/raceFormats";
+import { formatTime, levelLabels, parseTime } from "@/lib/analysis";
 import { logbookEntries, type LogbookEntry } from "@/lib/raceHistory";
 import type { SavedReport } from "@/lib/reportStorage";
 import { minPlausibleRunSeconds } from "@/lib/validation";
+import { analysisForReport } from "@/lib/progress";
 
 type RaceLogbookProps = {
   reports: SavedReport[];
@@ -33,17 +33,7 @@ function shortDate(iso: string) {
 
 function MiniWave({ report }: { report: SavedReport }) {
   const segments = useMemo(() => {
-    const format = report.raceFormat ?? "hyrox";
-    const analysis = buildAnalysis(
-      report.goal,
-      report.targetTime,
-      report.level,
-      report.runs,
-      report.stationSplits,
-      report.stationDefinitions ?? getRaceFormatStations(format),
-      format,
-      report.officialFinishTime ?? "",
-    );
+    const analysis = analysisForReport(report);
     return analysis.raceSegments.filter((segment) => segment.actualSeconds > 0);
   }, [report]);
 

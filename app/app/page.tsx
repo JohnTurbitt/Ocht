@@ -46,7 +46,6 @@ import {
   StationKey,
   buildAnalysis,
   formatTime,
-  stations,
   tierFor,
 } from "@/lib/analysis";
 import { calculateRaceReadiness } from "@/lib/readiness";
@@ -99,11 +98,15 @@ import { validateReportInput } from "@/lib/validation";
 import type { DistanceUnit } from "@/lib/units";
 import { useReportGeneration } from "@/lib/hooks/useReportGeneration";
 import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
+import { analysisForReport } from "@/lib/progress";
 
 // Progress charts (Recharts) only matter on the Progress tab.
 const ProgressDashboard = dynamic(
   () => import("@/components/ProgressDashboard").then((mod) => mod.ProgressDashboard),
   { loading: () => <div className="chart-placeholder" aria-hidden="true" /> },
+);
+const StationTrends = dynamic(
+  () => import("@/components/ProgressDashboard").then((mod) => mod.StationTrends),
 );
 
 type ActiveTab = "new" | "history" | "compare" | "records";
@@ -283,12 +286,15 @@ export default function Home() {
         activeStationDefinitions,
         raceFormat,
         officialFinishTime,
+        officialRace.enabled ? officialRace.division : "open",
       ),
     [
       activeStationDefinitions,
       goal,
       targetTime,
       officialFinishTime,
+      officialRace.enabled,
+      officialRace.division,
       level,
       raceFormat,
       runs,
@@ -344,16 +350,7 @@ export default function Home() {
     if (savedReports.length === 0) return undefined;
     const r = savedReports[0];
     try {
-      const a = buildAnalysis(
-        r.goal,
-        r.targetTime,
-        r.level,
-        r.runs,
-        r.stationSplits,
-        r.stationDefinitions ?? getRaceFormatStations(r.raceFormat ?? "hyrox"),
-        r.raceFormat ?? "hyrox",
-        r.officialFinishTime ?? "",
-      );
+      const a = analysisForReport(r);
       return calculateRaceReadiness(a).overall;
     } catch {
       return undefined;
@@ -830,17 +827,7 @@ export default function Home() {
   }
 
   function loadReport(report: SavedReport) {
-    const loadedAnalysis = buildAnalysis(
-      report.goal,
-      report.targetTime,
-      report.level,
-      report.runs,
-      report.stationSplits,
-      report.stationDefinitions ??
-        getRaceFormatStations(report.raceFormat ?? "hyrox"),
-      report.raceFormat ?? "hyrox",
-      report.officialFinishTime ?? "",
-    );
+    const loadedAnalysis = analysisForReport(report);
 
     setRaceFormat(report.raceFormat ?? "hyrox");
     if (report.raceFormat === "custom" && report.stationDefinitions) {
@@ -1663,6 +1650,7 @@ export default function Home() {
         ) : activeTab === "history" ? (
           <>
             <ProgressDashboard reports={savedReports} />
+            <StationTrends reports={savedReports} />
             <RaceLogbook
               reports={savedReports}
               storageLabel={
@@ -1875,16 +1863,7 @@ export default function Home() {
         />
       ) : null}
       {selectedPbReport && (() => {
-        const analysis = buildAnalysis(
-          selectedPbReport.goal,
-          selectedPbReport.targetTime,
-          selectedPbReport.level,
-          selectedPbReport.runs,
-          selectedPbReport.stationSplits,
-          selectedPbReport.stationDefinitions ?? stations,
-          selectedPbReport.raceFormat ?? "hyrox",
-          selectedPbReport.officialFinishTime ?? "",
-        );
+        const analysis = analysisForReport(selectedPbReport);
         return (
           <PbArchetypeModal onClose={() => setSelectedPbReport(null)}>
               <div className="pb-archetype-modal__header">

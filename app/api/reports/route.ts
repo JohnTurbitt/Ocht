@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildAnalysis, Level, Station, StationKey } from "@/lib/analysis";
+import { buildAnalysis, Level, parseTime, Station, StationKey } from "@/lib/analysis";
 import { requireCurrentUser } from "@/lib/apiAuth";
 import { readString } from "@/lib/apiValidation";
 import { logServerError } from "@/lib/logging";
@@ -43,6 +43,7 @@ type ReportPayload = {
   stationSplits: Record<StationKey, string>;
   trainingContext?: TrainingContext;
   raceEvent?: RaceEvent;
+  officialFinishTime?: string;
 };
 
 function parseStationDefinitions(value: unknown): Station[] {
@@ -92,6 +93,12 @@ function parseReportPayload(payload: unknown): {
   const raceEvent =
     raceEventValue && raceEventValue.series === seriesForFormat(raceFormat)
       ? raceEventValue
+      : undefined;
+  // The chip time is optional; keep it only when it reads as a real race time.
+  const officialFinishValue = readString((record as Record<string, unknown>).officialFinishTime);
+  const officialFinishTime =
+    /^\d{1,2}:\d{2}(:\d{2})?$/.test(officialFinishValue) && parseTime(officialFinishValue) > 0
+      ? officialFinishValue
       : undefined;
   const errors: string[] = [];
   const stationDefinitions =
@@ -159,6 +166,7 @@ function parseReportPayload(payload: unknown): {
           ? trainingContext
           : undefined,
       raceEvent,
+      officialFinishTime,
     },
   };
 }
@@ -189,6 +197,7 @@ export async function GET(request: NextRequest) {
           stationSplits: report.stationSplits as Record<StationKey, string>,
           trainingContext: report.trainingContext,
           raceEvent: report.raceEvent,
+          officialFinishTime: report.officialFinishTime,
           finishSeconds: report.finishSeconds,
           predictedTargetSeconds: report.predictedTargetSeconds,
           topLeakLabel: report.topLeakLabel,
@@ -242,6 +251,8 @@ export async function POST(request: NextRequest) {
       parsed.value.stationSplits,
       parsed.value.stationDefinitions,
       parsed.value.raceFormat,
+      parsed.value.officialFinishTime ?? "",
+      parsed.value.raceEvent?.division ?? "open",
     );
     const reportData = toPersistableRaceReport({ ...parsed.value, analysis });
     const report = await prisma.raceReport.create({
@@ -254,6 +265,7 @@ export async function POST(request: NextRequest) {
         stationSplits: reportData.stationSplits,
         trainingContext: reportData.trainingContext,
         raceEvent: reportData.raceEvent,
+        officialFinishTime: reportData.officialFinishTime,
         finishSeconds: reportData.finishSeconds,
         predictedTargetSeconds: reportData.predictedTargetSeconds,
         topLeakLabel: reportData.topLeakLabel,

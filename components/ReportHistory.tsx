@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { buildAnalysis, formatTime, levelLabels, parseTime } from "@/lib/analysis";
-import { getRaceFormatStations } from "@/lib/raceFormats";
+import { formatTime, levelLabels, parseTime } from "@/lib/analysis";
 import { SavedReport } from "@/lib/reportStorage";
+import { analysisForReport } from "@/lib/progress";
 
 type ReportHistoryProps = {
   reports: SavedReport[];
@@ -12,19 +12,6 @@ type ReportHistoryProps = {
   onDeleteReport: (reportId: string) => void | Promise<void>;
 };
 
-function analyzeSavedReport(report: SavedReport) {
-  const raceFormat = report.raceFormat ?? "hyrox";
-
-  return buildAnalysis(
-    report.goal,
-    report.targetTime,
-    report.level,
-    report.runs,
-    report.stationSplits,
-    report.stationDefinitions ?? getRaceFormatStations(raceFormat),
-    raceFormat,
-  );
-}
 
 function formatChange(seconds: number) {
   if (seconds === 0) {
@@ -106,8 +93,8 @@ function describeSignedChange(seconds: number) {
 }
 
 function findBiggestStationGain(
-  previousAnalysis: ReturnType<typeof analyzeSavedReport>,
-  latestAnalysis: ReturnType<typeof analyzeSavedReport>,
+  previousAnalysis: ReturnType<typeof analysisForReport>,
+  latestAnalysis: ReturnType<typeof analysisForReport>,
 ) {
   return latestAnalysis.stationResults
     .map((latestStation) => {
@@ -158,8 +145,8 @@ export function ReportHistory({
     }
 
     const [latest, previous] = newestReports;
-    const latestAnalysis = analyzeSavedReport(latest);
-    const previousAnalysis = analyzeSavedReport(previous);
+    const latestAnalysis = analysisForReport(latest);
+    const previousAnalysis = analysisForReport(previous);
     const finishChange =
       latestAnalysis.finishSeconds - previousAnalysis.finishSeconds;
     const targetGapChange =
@@ -202,8 +189,8 @@ export function ReportHistory({
     }
 
     const [baseline, current] = selectedReports;
-    const baselineAnalysis = analyzeSavedReport(baseline);
-    const currentAnalysis = analyzeSavedReport(current);
+    const baselineAnalysis = analysisForReport(baseline);
+    const currentAnalysis = analysisForReport(current);
     const finishChange =
       baselineAnalysis.finishSeconds - currentAnalysis.finishSeconds;
     const targetGapChange =

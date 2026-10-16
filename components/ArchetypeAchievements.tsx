@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { buildAnalysis } from "@/lib/analysis";
 import {
   persistUnlockedArchetypes,
   readUnlockedArchetypes,
 } from "@/lib/preferences";
-import { getRaceFormatStations } from "@/lib/raceFormats";
 import { SavedReport } from "@/lib/reportStorage";
+import { analysisForReport } from "@/lib/progress";
 
 // Keep in sync with the archetype ids/labels returned by buildArchetype()
 // in lib/analysis.ts. "unscored" (no-data placeholder) is deliberately
@@ -31,17 +30,7 @@ function collectUnlockedArchetypeIds(reports: SavedReport[]): Set<string> {
 
   for (const report of reports) {
     try {
-      const analysis = buildAnalysis(
-        report.goal,
-        report.targetTime,
-        report.level,
-        report.runs,
-        report.stationSplits,
-        report.stationDefinitions ??
-          getRaceFormatStations(report.raceFormat ?? "hyrox"),
-        report.raceFormat ?? "hyrox",
-        report.officialFinishTime ?? "",
-      );
+      const analysis = analysisForReport(report);
 
       if (analysis.archetype.id !== "unscored") {
         unlocked.add(analysis.archetype.id);

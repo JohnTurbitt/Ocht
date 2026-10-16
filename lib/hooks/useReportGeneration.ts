@@ -96,6 +96,7 @@ export function useReportGeneration({
       stationDefinitions,
       raceFormat,
       officialFinishTime,
+      raceEvent?.division ?? "open",
     );
     const savedReport: SavedReport = {
       id: crypto.randomUUID(),
@@ -134,14 +135,10 @@ export function useReportGeneration({
             ? trainingContext
             : undefined,
           raceEvent: raceEvent ?? undefined,
+          officialFinishTime: officialFinishTime || undefined,
         });
 
-        // The server doesn't store the official finish yet; keep it on the
-        // in-memory copy so this session's patch shows the chip time.
-        nextReports = [
-          { ...remoteReport, officialFinishTime: savedReport.officialFinishTime },
-          ...savedReports,
-        ];
+        nextReports = [remoteReport, ...savedReports];
       } catch (error) {
         await minimumHold;
         setGeneratingReport(false);

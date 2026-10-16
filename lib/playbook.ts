@@ -135,8 +135,8 @@ export function buildSplitPlan(analysis: Analysis): SplitPlan | null {
     (total, leak) => total + leak.recoverableSeconds,
     0,
   );
-  // analysis.recoverableSeconds is clamped to a sane range; scale each leak's
-  // share so the plan finish matches the report's realistic next target.
+  // analysis.recoverableSeconds is capped at 12% of the finish; scale each
+  // leak's share so the plan finish matches the report's realistic next target.
   const scale = rawRecoverable > 0 ? analysis.recoverableSeconds / rawRecoverable : 0;
 
   for (const leak of analysis.topLeaks) {
@@ -166,20 +166,30 @@ export function buildSplitPlan(analysis: Analysis): SplitPlan | null {
     }
   }
 
+  const planSeconds = segments.map((segment) =>
+    Math.max(1, Math.round(segment.actualSeconds - (reductions.get(segment.id) ?? 0))),
+  );
+
+  // Splits round independently; settle the leftover seconds on the split with
+  // the biggest reduction so the plan lands exactly on the report's next finish.
+  const remainder =
+    analysis.predictedTargetSeconds - planSeconds.reduce((total, seconds) => total + seconds, 0);
+  if (remainder !== 0 && reductions.size > 0) {
+    const [biggestId] = [...reductions.entries()].sort((a, b) => b[1] - a[1])[0];
+    const index = segments.findIndex((segment) => segment.id === biggestId);
+    if (index >= 0) planSeconds[index] = Math.max(1, planSeconds[index] + remainder);
+  }
+
   let clock = 0;
-  const splits = segments.map((segment) => {
-    const planSeconds = Math.max(
-      1,
-      Math.round(segment.actualSeconds - (reductions.get(segment.id) ?? 0)),
-    );
-    clock += planSeconds;
+  const splits = segments.map((segment, index) => {
+    clock += planSeconds[index];
 
     return {
       id: segment.id,
       label: segment.label,
       type: segment.type,
       actualSeconds: segment.actualSeconds,
-      planSeconds,
+      planSeconds: planSeconds[index],
       checkpointSeconds: clock,
     };
   });
@@ -376,4 +386,78 @@ export function buildPlaybook(analysis: Analysis, plan: SplitPlan | null): Playb
   });
 
   return weeks;
+}
+
+// ---------------------------------------------------------------------------
+// Time budget: where the chip time went.
+
+export type TimeBudget = {
+  runSeconds: number;
+  stationSeconds: number;
+  roxzoneSeconds: number;
+  /** True when Roxzone comes from the typical share, not an official finish. */
+  roxzoneEstimated: boolean;
+  totalSeconds: number;
+};
+
+export function buildTimeBudget(analysis: Analysis): TimeBudget | null {
+  if (analysis.finishSeconds <= 0) {
+    return null;
+  }
+
+  const roxzoneSeconds = Math.max(0, analysis.chipFinishSeconds - analysis.finishSeconds);
+
+  return {
+    runSeconds: analysis.totalRunSeconds,
+    stationSeconds: analysis.totalStationSeconds,
+    roxzoneSeconds,
+    roxzoneEstimated: analysis.targetBasis === "estimated",
+    totalSeconds: analysis.totalRunSeconds + analysis.totalStationSeconds + roxzoneSeconds,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Station hangover: how the run straight after each station compares with the
+// race's own pace trend. The trend absorbs the normal fade, so what's left is
+// the cost a station carries into the next run.
+
+export type StationHangover = {
+  stationId: string;
+  label: string;
+  /** Positive: the next run was slower than the trend predicted. */
+  deltaSeconds: number;
+};
+
+const MIN_RUNS_FOR_TREND = 4;
+
+export function buildStationHangover(analysis: Analysis): StationHangover[] {
+  const runs = analysis.raceSegments
+    .filter((segment) => segment.type === "run")
+    .map((segment, index) => ({ index, seconds: segment.actualSeconds }));
+  const entered = runs.filter((run) => run.seconds > 0);
+
+  if (entered.length < MIN_RUNS_FOR_TREND) {
+    return [];
+  }
+
+  const meanX = entered.reduce((total, run) => total + run.index, 0) / entered.length;
+  const meanY = entered.reduce((total, run) => total + run.seconds, 0) / entered.length;
+  const denominator = entered.reduce((total, run) => total + (run.index - meanX) ** 2, 0);
+  const slope =
+    denominator > 0
+      ? entered.reduce((total, run) => total + (run.index - meanX) * (run.seconds - meanY), 0) /
+        denominator
+      : 0;
+  const stationSegments = analysis.raceSegments.filter((segment) => segment.type === "station");
+
+  return stationSegments.flatMap((station, index) => {
+    const nextRun = runs[index + 1];
+
+    if (!nextRun || nextRun.seconds <= 0 || station.actualSeconds <= 0) {
+      return [];
+    }
+
+    const expected = meanY + slope * (nextRun.index - meanX);
+    return [{ stationId: station.id, label: station.label, deltaSeconds: nextRun.seconds - expected }];
+  });
 }

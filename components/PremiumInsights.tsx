@@ -4,7 +4,9 @@ import Link from "next/link";
 import { formatTime, levelLabels, type Analysis } from "@/lib/analysis";
 import {
   buildPaceDecay,
+  buildStationHangover,
   buildStationIndex,
+  buildTimeBudget,
   type PlaybookWeek,
   type SplitPlan,
 } from "@/lib/playbook";
@@ -334,5 +336,102 @@ export function Playbook({ weeks }: { weeks: PlaybookWeek[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Time budget (free): where the chip time went.
+
+export function TimeBudgetBar({ analysis }: InsightProps) {
+  const budget = buildTimeBudget(analysis);
+
+  if (!budget || budget.totalSeconds <= 0) {
+    return null;
+  }
+
+  const parts = [
+    { key: "run", label: "Running", seconds: budget.runSeconds },
+    { key: "station", label: "Stations", seconds: budget.stationSeconds },
+    {
+      key: "roxzone",
+      label: budget.roxzoneEstimated ? "Roxzone (est.)" : "Roxzone",
+      seconds: budget.roxzoneSeconds,
+    },
+  ].filter((part) => part.seconds > 0);
+  const share = (seconds: number) => Math.round((seconds / budget.totalSeconds) * 100);
+
+  return (
+    <div className="time-budget">
+      <span className="time-budget__label">Time budget · {formatTime(budget.totalSeconds)}</span>
+      <div
+        className="time-budget__bar"
+        role="img"
+        aria-label={parts.map((part) => `${part.label} ${formatTime(part.seconds)}, ${share(part.seconds)}%`).join(". ")}
+      >
+        {parts.map((part) => (
+          <span
+            key={part.key}
+            className={`time-budget__part time-budget__part--${part.key}`}
+            style={{ width: `${(part.seconds / budget.totalSeconds) * 100}%` }}
+          >
+            {share(part.seconds) >= 8 ? `${share(part.seconds)}%` : ""}
+          </span>
+        ))}
+      </div>
+      <dl className="time-budget__legend">
+        {parts.map((part) => (
+          <div key={part.key} className={`time-budget__item time-budget__item--${part.key}`}>
+            <dt>{part.label}</dt>
+            <dd>{formatTime(part.seconds)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Station hangover (premium): the run after each station vs the race's trend.
+
+const HANGOVER_SCALE_SECONDS = 15;
+
+export function StationHangover({ analysis }: InsightProps) {
+  const hangover = buildStationHangover(analysis);
+
+  if (hangover.length === 0) {
+    return <p className="insight-empty">Add at least four run splits to see which stations carry into the next run.</p>;
+  }
+
+  const worst = [...hangover].sort((a, b) => b.deltaSeconds - a.deltaSeconds)[0];
+  const summary =
+    worst.deltaSeconds >= 3
+      ? `The run after ${worst.label} was ${signedTime(worst.deltaSeconds)} slower than your pace trend. That's the station to train straight into a run.`
+      : "No station noticeably slowed the run after it. Your transitions back into running hold up.";
+
+  return (
+    <div className="insight">
+      <p className="insight__headline">{summary}</p>
+      <div className="hangover" role="list">
+        {hangover.map((entry) => {
+          const width = Math.min(50, (Math.abs(entry.deltaSeconds) / HANGOVER_SCALE_SECONDS) * 50);
+          const slower = entry.deltaSeconds > 0;
+          return (
+            <div className="hangover__row" role="listitem" key={entry.stationId}>
+              <span className="hangover__label">After {entry.label}</span>
+              <span className="hangover__track" aria-hidden="true">
+                <span
+                  className={`hangover__bar hangover__bar--${slower ? "slower" : "faster"}`}
+                  style={slower ? { left: "50%", width: `${width}%` } : { right: "50%", width: `${width}%` }}
+                />
+              </span>
+              <span className={`hangover__value hangover__value--${slower ? "slower" : "faster"}`}>
+                {signedTime(entry.deltaSeconds)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="insight__note">Compared with the trend line through all your runs, so the normal fade isn&apos;t counted.</p>
+    </div>
   );
 }

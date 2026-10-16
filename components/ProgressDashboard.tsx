@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { formatTime } from "@/lib/analysis";
-import { buildProgressSeries, type ProgressPoint } from "@/lib/progress";
+import { buildProgressSeries, buildStationTrends, type ProgressPoint } from "@/lib/progress";
 import { distinctRaces } from "@/lib/raceHistory";
 import { SavedReport } from "@/lib/reportStorage";
 
@@ -278,6 +278,65 @@ export function ProgressDashboard({ reports }: ProgressDashboardProps) {
           Log another {summary.label} race to see your trend line.
         </p>
       )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Station trends: each station's time across your races in the latest format.
+
+function Sparkline({ values }: { values: number[] }) {
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const span = high - low || 1;
+  const points = values.map((value, index) => [
+    (index / (values.length - 1)) * 96 + 2,
+    4 + ((value - low) / span) * 20,
+  ]);
+  const last = points[points.length - 1];
+
+  return (
+    <svg className="station-trend__spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={points.map((point) => point.join(",")).join(" ")} />
+      <circle cx={last[0]} cy={last[1]} r={2.6} />
+    </svg>
+  );
+}
+
+export function StationTrends({ reports }: ProgressDashboardProps) {
+  const trends = useMemo(() => buildStationTrends(reports), [reports]);
+
+  if (trends.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="trend-panel station-trends" aria-labelledby="station-trends-title">
+      <div className="trend-panel__head">
+        <h2 id="station-trends-title">Station trends</h2>
+        <span className="trend-panel__meta">
+          {trends[0].values.length} races · lower is faster
+        </span>
+      </div>
+      <ul className="station-trends__list">
+        {trends.map((trend) => {
+          const change = Math.round(trend.changeSeconds);
+          const tone = change < 0 ? "faster" : change > 0 ? "slower" : "flat";
+          return (
+            <li className="station-trend" key={trend.key}>
+              <span className="station-trend__label">{trend.label}</span>
+              <Sparkline values={trend.values} />
+              <span className="station-trend__latest">{formatTime(trend.values[trend.values.length - 1])}</span>
+              <span className={`station-trend__change station-trend__change--${tone}`}>
+                {change === 0 ? "0:00" : `${change < 0 ? "−" : "+"}${formatTime(Math.abs(change))}`}
+              </span>
+              <span className="sr-only">
+                {trend.label}: {trend.values.map((value) => formatTime(value)).join(", ")}. Best {formatTime(trend.bestSeconds)}.
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

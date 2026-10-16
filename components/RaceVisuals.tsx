@@ -116,8 +116,8 @@ function shortenLabel(label: string) {
     .replace("Sandbag lunges", "Lunges")
     .replace("Farmers carry", "Farmers")
     .replace("Wall balls", "Wall balls")
-    .replace("Sled push", "Push")
-    .replace("Sled pull", "Pull");
+    .replace("Sled push", "Sled push")
+    .replace("Sled pull", "Sled pull");
 }
 
 function segmentGrade(segment: RaceSegment) {
@@ -282,6 +282,13 @@ function FlowBarShape({
       ? Math.min(segment.leakSeconds / segment.actualSeconds, 1)
       : 0;
   const lostWidth = barWidth * lostRatio;
+  // Every segment shows its own target as a mark, so a split under target
+  // reads as clearly as one over it. Capped so a big beat stays on the chart.
+  const targetRatio =
+    segment.actualSeconds > 0 && segment.targetSeconds > 0
+      ? Math.min(segment.targetSeconds / segment.actualSeconds, 1.25)
+      : 0;
+  const targetX = barX + barWidth * targetRatio;
   const labelX = barX + barWidth + 8;
   const labelY = barY + barHeight / 2 + 4;
   const rankX = barX + Math.max(12, barWidth - 10);
@@ -344,12 +351,12 @@ function FlowBarShape({
           rx={8}
         />
       ) : null}
-      {segment.leakSeconds > 0 && lostWidth > 2 ? (
+      {targetRatio > 0 ? (
         <line
           className="race-flow-svg__target"
-          x1={barX + barWidth - lostWidth}
+          x1={targetX}
           y1={barY - 3}
-          x2={barX + barWidth - lostWidth}
+          x2={targetX}
           y2={barY + barHeight + 3}
         />
       ) : null}

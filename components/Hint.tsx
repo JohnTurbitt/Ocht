@@ -21,7 +21,8 @@ const hints: Record<HintKey, string> = {
     "A realistic slice of lost time that may be possible to win back with focused training.",
   runFade:
     "How much slower your final four run splits are compared with your first four.",
-  targetGap: "The time between your projected finish and your target finish.",
+  targetGap:
+    "How far your chip time is from your target. Uses your official finish, or your splits plus a typical 8% Roxzone if you didn't add one.",
   timeLeak: "A part of the race where the model thinks time is being lost.",
   transition:
     "Time saved between stations and runs through cleaner exits, setup and movement.",

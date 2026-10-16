@@ -1,7 +1,7 @@
 ﻿import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Analysis, formatTime } from "@/lib/analysis";
+import { Analysis, formatTime, type Leak } from "@/lib/analysis";
 import { trackEvent } from "@/lib/analytics";
 import { SavedReport } from "@/lib/reportStorage";
 import { buildPRMap } from "@/lib/prUtils";
@@ -25,8 +25,15 @@ import { CalculationExplainer } from "./CalculationExplainer";
 import { Hint } from "./Hint";
 import { OctagonSpinner } from "./OctagonSpinner";
 import { PremiumBadge } from "./PremiumBadge";
-import { NextRacePlan, PaceDecayCurve, Playbook, StationIndex } from "./PremiumInsights";
-import { ReadinessProfile } from "./ReadinessProfile";
+import {
+  NextRacePlan,
+  PaceDecayCurve,
+  Playbook,
+  StationHangover,
+  StationIndex,
+  TimeBudgetBar,
+} from "./PremiumInsights";
+import { ReadinessProfile, TargetCheck } from "./ReadinessProfile";
 import { RoxzoneCard } from "./RoxzoneCard";
 import {
   POSTER_SIZES,
@@ -52,7 +59,6 @@ const JUMP_SECTIONS = [
   { id: "race-flow-map", label: "Flow" },
   { id: "report-target-path", label: "Target" },
   { id: "report-readiness", label: "Readiness" },
-  { id: "report-strengths", label: "Strengths" },
   { id: "report-leaks", label: "Leaks" },
   { id: "report-training", label: "Training" },
 ];
@@ -82,39 +88,25 @@ type StudioHeadline = PosterHeadline | CollectionHeadline;
 type ReportSectionProps = {
   title: string;
   defaultOpen?: boolean;
-  premium?: boolean;
   children: React.ReactNode;
 };
 
 function ReportSection({
   title,
   defaultOpen = false,
-  premium = false,
   children,
 }: ReportSectionProps) {
   return (
     <details className="report-section" open={defaultOpen}>
       <summary>
         <span>
-          {title} {premium ? <PremiumBadge /> : null}
+          {title}
         </span>
         <strong>View</strong>
       </summary>
       <div className="report-section__body">{children}</div>
     </details>
   );
-}
-
-function describeGoodGap(gapSeconds: number) {
-  if (gapSeconds <= 0) {
-    return "Ahead of benchmark";
-  }
-
-  if (gapSeconds <= 10) {
-    return "Near benchmark";
-  }
-
-  return "Closest benchmark match";
 }
 
 const POSTER_HEADLINES: { id: StudioHeadline; label: string }[] = [
@@ -172,10 +164,7 @@ export function ReportPanel({
     ? analysis.topLeaks
     : analysis.topLeaks.slice(0, 2);
   const primaryLeak = analysis.topLeaks[0];
-  const bestSegment = [...analysis.raceSegments].sort(
-    (a, b) => a.leakSeconds - b.leakSeconds,
-  )[0];
-  const bestStation = [...analysis.stationResults].sort((a, b) => a.gap - b.gap)[0];
+  const leakGainTotal = analysis.topLeaks.reduce((total, leak) => total + leak.recoverableSeconds, 0);
   const prMap = useMemo(
     () => buildPRMap(savedReports, analysis.stationResults.map((sr) => sr.key)),
     [savedReports, analysis.stationResults]
@@ -202,9 +191,6 @@ export function ReportPanel({
       isNew: latestDate !== null && prMap.get(sr.key)?.createdAt === latestDate,
     })),
     [analysis.stationResults, prMap, latestDate]
-  );
-  const strongSegments = analysis.raceSegments.filter(
-    (segment) => segment.status === "strong",
   );
   const splitPlan = useMemo(() => buildSplitPlan(analysis), [analysis]);
   const playbookWeeks = useMemo(
@@ -235,12 +221,25 @@ export function ReportPanel({
   const nextAction = primaryLeak
     ? `${primaryLeak.label}: ${primaryLeak.recommendation}`
     : "Generate a complete report to identify the highest-value training focus.";
-  const bestSplitDetail = bestSegment
-    ? `${formatTime(bestSegment.actualSeconds)} actual / ${formatTime(bestSegment.targetSeconds)} target`
-    : "Add splits to identify your most controlled segment.";
-  const biggestLeakDetail = primaryLeak
-    ? `${formatTime(primaryLeak.leakSeconds)} leak / ${formatTime(primaryLeak.recoverableSeconds)} realistic gain`
-    : "Add splits to identify the highest-value leak.";
+  const cockpitStatus =
+    analysis.targetSeconds <= 0
+      ? "Add a target finish to see the gap to close."
+      : analysis.targetGapSeconds > 0
+        ? `${formatTime(analysis.targetGapSeconds)} to find for ${formatTime(analysis.targetSeconds)}. ${analysis.targetDifficultyLabel} target.`
+        : `Ahead of your ${formatTime(analysis.targetSeconds)} target. Protect the pacing that got you here.`;
+  const chipTimeDetail =
+    analysis.targetBasis === "official"
+      ? "official finish"
+      : analysis.targetBasis === "estimated"
+        ? "estimate: splits + 8% Roxzone"
+        : "no Roxzone in this format";
+  // Targets are chip times, so say which finish the gap was measured on.
+  const targetBasisDetail =
+    analysis.targetBasis === "official"
+      ? `vs your official ${formatTime(analysis.chipFinishSeconds)}`
+      : analysis.targetBasis === "estimated"
+        ? `vs ~${formatTime(analysis.chipFinishSeconds)} est. chip time`
+        : "against your entered target";
   const realisticGainDetail =
     analysis.targetGapSeconds > 0
       ? `${Math.round(
@@ -260,13 +259,10 @@ export function ReportPanel({
     }));
   }
 
-  function getPrimaryLeakSegmentId() {
-    if (!primaryLeak) {
-      return bestSegment?.id;
-    }
-
-    if (primaryLeak.type === "station") {
-      return `station-${primaryLeak.id}`;
+  // The flow-map segment a leak lives in: its station, or the run that lost most.
+  function leakSegmentId(leak: Leak) {
+    if (leak.type === "station") {
+      return `station-${leak.id}`;
     }
 
     return [...analysis.raceSegments]
@@ -513,39 +509,27 @@ export function ReportPanel({
         <div className="race-cockpit__hero">
           <span>{hasGeneratedReport ? "Race cockpit" : "Live cockpit"}</span>
           <strong>{formatTime(analysis.finishSeconds)}</strong>
-          <p>{analysis.targetPlanSummary}</p>
+          <p>{cockpitStatus}</p>
         </div>
         <div className="race-cockpit__stats">
           <div className="race-cockpit__stat">
             <span>Time to find</span>
             <strong>{timeToFind}</strong>
-            <small>against your entered target</small>
+            <small
+              title={
+                analysis.targetBasis === "estimated"
+                  ? "Your splits plus a typical 8% Roxzone. Add your official finish for the exact gap."
+                  : undefined
+              }
+            >
+              {targetBasisDetail}
+            </small>
           </div>
           <div className="race-cockpit__stat">
             <span>Realistic gain</span>
             <strong>{formatTime(analysis.recoverableSeconds)}</strong>
             <small>{realisticGainDetail}</small>
           </div>
-          <button
-            className="race-cockpit__stat race-cockpit__stat--button"
-            type="button"
-            onClick={() => openRaceFlowSegment(getPrimaryLeakSegmentId())}
-          >
-            <span>Biggest leak</span>
-            <strong>{primaryLeak?.label ?? "Not clear"}</strong>
-            <small>{biggestLeakDetail}</small>
-            <em>More info</em>
-          </button>
-          <button
-            className="race-cockpit__stat race-cockpit__stat--button"
-            type="button"
-            onClick={() => openRaceFlowSegment(bestSegment?.id)}
-          >
-            <span>Most controlled split</span>
-            <strong>{bestSegment?.label ?? "Not clear"}</strong>
-            <small>{bestSplitDetail}</small>
-            <em>More info</em>
-          </button>
         </div>
         <div className="race-cockpit__action">
           <span>Next action</span>
@@ -637,51 +621,61 @@ export function ReportPanel({
           </strong>
         </div>
         <div>
-          <span>
-            <Hint enabled={showHints} hint="targetGap" term="Time to find" />
-          </span>
-          <strong>{formatTime(analysis.targetGapSeconds)}</strong>
+          <span>Chip time</span>
+          <strong>{formatTime(analysis.chipFinishSeconds)}</strong>
+          <small>{chipTimeDetail}</small>
         </div>
       </div>
 
+      <TimeBudgetBar analysis={analysis} />
+
       <div id="report-target-path" className="report-scroll-anchor">
-        <ReportSection title="Target path" defaultOpen>
-        <div className="target-plan">
-          <div className="target-plan__header">
-            <div>
-              <p className="eyebrow">Target path</p>
-              <h3>{analysis.targetDifficultyLabel}</h3>
-            </div>
-            <strong>
-              {analysis.requiredGainPercent > 0
-                ? `${Math.round(analysis.requiredGainPercent * 1000) / 10}% gain`
-                : "No gap"}
-            </strong>
+        <ReportSection title="Target" defaultOpen>
+          <div className="target-plan">
+            {analysis.targetSeconds > 0 ? (
+              <>
+                <div className="target-plan__header">
+                  <div>
+                    <h3>{analysis.targetDifficultyLabel}</h3>
+                    <p className="target-plan__basis">
+                      {formatTime(analysis.targetSeconds)} target ·{" "}
+                      <Hint enabled={showHints} hint="targetGap" term={targetBasisDetail} />
+                    </p>
+                  </div>
+                  <strong>
+                    {analysis.targetGapSeconds > 0
+                      ? `${formatTime(analysis.targetGapSeconds)} to find`
+                      : "On target"}
+                  </strong>
+                </div>
+                <TargetCheck analysis={analysis} />
+                {analysis.targetGapSeconds > 0 ? (
+                  <div className="target-plan__grid">
+                    <div>
+                      <span>Run target</span>
+                      <strong>{formatTime(analysis.targetRunAverageSeconds)}</strong>
+                      <small>average run, was {formatTime(analysis.averageRunSeconds)}</small>
+                    </div>
+                    <div>
+                      <span>Station target</span>
+                      <strong>{formatTime(analysis.targetStationAverageSeconds)}</strong>
+                      <small>
+                        average station, was{" "}
+                        {formatTime(
+                          analysis.totalStationSeconds /
+                            Math.max(1, analysis.stationResults.filter((station) => station.seconds > 0).length),
+                        )}
+                      </small>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <p className="target-plan__empty">
+                Add a target finish time to see the gap and whether your top leaks can close it.
+              </p>
+            )}
           </div>
-          <p>{analysis.targetPlanSummary}</p>
-          <div className="target-plan__grid">
-            <div>
-              <span>Run-only route</span>
-              <strong>{formatTime(analysis.requiredGainPerRunSeconds)}</strong>
-              <small>needed from each run</small>
-            </div>
-            <div>
-              <span>Station-only route</span>
-              <strong>{formatTime(analysis.requiredGainPerStationSeconds)}</strong>
-              <small>needed from each station</small>
-            </div>
-            <div>
-              <span>Balanced run target</span>
-              <strong>{formatTime(analysis.targetRunAverageSeconds)}</strong>
-              <small>average run split</small>
-            </div>
-            <div>
-              <span>Balanced station target</span>
-              <strong>{formatTime(analysis.targetStationAverageSeconds)}</strong>
-              <small>average station split</small>
-            </div>
-          </div>
-        </div>
         </ReportSection>
       </div>
 
@@ -693,67 +687,44 @@ export function ReportPanel({
 
       <FitnessInsights fullReportUnlocked={fullReportUnlocked} />
 
-      <div id="report-strengths" className="report-scroll-anchor">
-        <ReportSection title="Strengths" defaultOpen>
-        <div className="positive-grid">
-          <article>
-            <span>Best controlled split</span>
-            <h4>{bestSegment?.label ?? "Not clear"}</h4>
-            <strong>{formatTime(bestSegment?.leakSeconds ?? 0)} from target</strong>
-            <p>
-              This is the split rhythm to protect and reuse around harder race
-              sections.
-            </p>
-          </article>
-          <article>
-            <span>Strongest station</span>
-            <h4>{bestStation?.label ?? "Not clear"}</h4>
-            <strong>{describeGoodGap(bestStation?.gap ?? 0)}</strong>
-            <p>
-              {bestStation
-                ? `${formatTime(bestStation.seconds)} against the ${analysis.levelLabel} station benchmark.`
-                : "Add station splits to show your strongest benchmark match."}
-            </p>
-          </article>
-          <article>
-            <span>Reliable segments</span>
-            <h4>
-              {strongSegments.length}/{analysis.raceSegments.length}
-            </h4>
-            <strong>strong or protected</strong>
-            <p>
-              These sections are not the main limiter, so they should be
-              maintained while training the bigger gaps.
-            </p>
-          </article>
-          <article>
-            <span>Run control</span>
-            <h4>{formatTime(analysis.runVolatilitySeconds)}</h4>
-            <strong>split variation</strong>
-            <p>
-              Lower variation means the run profile is easier to trust when
-              setting future targets.
-            </p>
-          </article>
-        </div>
-        </ReportSection>
-      </div>
-
       <div id="report-leaks" className="report-scroll-anchor">
         <h3>
           Main <Hint enabled={showHints} hint="timeLeak" term="time leaks" />
+          {analysis.recoverableSeconds > 0 ? (
+            <small className="leak-list__total">
+              {formatTime(analysis.recoverableSeconds)} realistic gain
+            </small>
+          ) : null}
         </h3>
         <div className="leak-list">
-          {visibleLeaks.map((leak, index) => (
-            <article className="leak-card" key={leak.id}>
-              <div>
-                <span>#{index + 1}</span>
-                <h4>{leak.label}</h4>
-                <p>{leak.detail}</p>
-              </div>
-              <strong>{formatTime(leak.recoverableSeconds)}</strong>
-            </article>
-          ))}
+          {visibleLeaks.map((leak, index) => {
+            const share = leakGainTotal > 0 ? leak.recoverableSeconds / leakGainTotal : 0;
+            return (
+              <button
+                className="leak-card"
+                type="button"
+                key={leak.id}
+                onClick={() => openRaceFlowSegment(leakSegmentId(leak))}
+                aria-label={`${leak.label}: ${formatTime(leak.recoverableSeconds)} realistic gain, ${Math.round(share * 100)}% of the total. Show in race flow.`}
+              >
+                <div>
+                  <span>#{index + 1}</span>
+                  <h4>{leak.label}</h4>
+                  <p>{leak.detail}</p>
+                </div>
+                <strong>{formatTime(leak.recoverableSeconds)}</strong>
+                <span className="leak-card__share" aria-hidden="true">
+                  <span style={{ width: `${share * 100}%` }} />
+                </span>
+                <small className="leak-card__share-label">
+                  {Math.round(share * 100)}% of your realistic gain
+                </small>
+              </button>
+            );
+          })}
+          {visibleLeaks.length === 0 ? (
+            <p className="leak-list__empty">No clear leaks in this race. Every split held close to its target.</p>
+          ) : null}
         </div>
       </div>
 
@@ -871,27 +842,31 @@ export function ReportPanel({
               "Export includes the full leak list, training plan, target and station ranking."}
           </p>
 
-          <ReportSection title="Target simulator" defaultOpen premium>
+          <ReportSection title="Target simulator" defaultOpen>
             <TargetSimulator key={analysis.finishSeconds} stations={stationSliders} />
           </ReportSection>
 
-          <ReportSection title="Pace decay" defaultOpen premium>
+          <ReportSection title="Pace decay" defaultOpen>
             <PaceDecayCurve analysis={analysis} />
           </ReportSection>
 
-          <ReportSection title="Station index" defaultOpen premium>
+          <ReportSection title="Station hangover" defaultOpen>
+            <StationHangover analysis={analysis} />
+          </ReportSection>
+
+          <ReportSection title="Station index" defaultOpen>
             <StationIndex analysis={analysis} />
           </ReportSection>
 
-          <ReportSection title="Next-race plan" defaultOpen premium>
+          <ReportSection title="Next-race plan" defaultOpen>
             <NextRacePlan analysis={analysis} plan={splitPlan} />
           </ReportSection>
 
-          <ReportSection title="Four-week playbook" defaultOpen premium>
+          <ReportSection title="Four-week playbook" defaultOpen>
             <Playbook weeks={playbookWeeks} />
           </ReportSection>
 
-          <ReportSection title="Calculation breakdown" premium>
+          <ReportSection title="Calculation breakdown">
             <CalculationExplainer analysis={analysis} distanceUnit={distanceUnit} />
           </ReportSection>
         </>

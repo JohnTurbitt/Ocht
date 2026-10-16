@@ -37,6 +37,7 @@ export type ReportRequestInput = {
   stationSplits: Record<StationKey, string>;
   trainingContext?: TrainingContext;
   raceEvent?: RaceEvent;
+  officialFinishTime?: string;
 };
 
 async function readApiResponse<T>(response: Response): Promise<T> {

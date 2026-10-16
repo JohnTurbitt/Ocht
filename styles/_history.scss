@@ -575,3 +575,68 @@
   border-color: var(--line);
   color: var(--red);
 }
+
+// Station trends: one row per station across races
+.station-trends__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.station-trend {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) 4.2rem 4.2rem;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+
+.station-trend__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.station-trend__spark {
+  display: block;
+  width: 100%;
+  height: 28px;
+
+  polyline {
+    fill: none;
+    stroke: var(--lime);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  circle {
+    fill: var(--lime);
+  }
+}
+
+.station-trend__latest,
+.station-trend__change {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.station-trend__change--faster { color: var(--flow-strong); }
+.station-trend__change--slower { color: var(--red); }
+.station-trend__change--flat { color: var(--muted); }
+
+@media (max-width: 520px) {
+  .station-trend {
+    grid-template-columns: minmax(0, 1fr) 4rem 4rem;
+  }
+
+  .station-trend__spark {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

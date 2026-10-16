@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { getRaceFormatStations } from "./raceFormats";
 import {
   StationKey,
+  TEAM_STATION_FACTOR,
+  TYPICAL_ROXZONE_RATIO,
   buildAnalysis,
   formatTime,
   initialStations,
   parseTime,
+  stations,
 } from "./analysis";
 
 const steadyRuns = Array.from({ length: 8 }, () => "5:00");
@@ -37,13 +41,18 @@ describe("time helpers", () => {
 });
 
 describe("buildAnalysis", () => {
-  it("calculates target gap from projected finish", () => {
+  // Pinned to an official finish equal to the splits' sum so the plan maths
+  // below is measured on a known chip time (see "target vs chip time").
+  it("calculates target gap from the official finish", () => {
     const analysis = buildAnalysis(
       "Sub 1:25",
       "1:25:00",
       "competitive",
       steadyRuns,
       stationSplits,
+      undefined,
+      "hyrox",
+      "1:25:05",
     );
 
     expect(analysis.finishSeconds).toBe(5105);
@@ -59,6 +68,9 @@ describe("buildAnalysis", () => {
       "competitive",
       steadyRuns,
       stationSplits,
+      undefined,
+      "hyrox",
+      "1:25:05",
     );
 
     expect(analysis.requiredGainSeconds).toBe(180);
@@ -93,8 +105,11 @@ describe("buildAnalysis", () => {
       stationSplits,
     );
 
-    expect(analysis.topLeaks[0].id).toBe("wallBalls");
-    expect(analysis.topLeaks[0].recoverableSeconds).toBe(86);
+    // With real sled benchmarks the fixture's 7:00 sled pull, not its 8:00
+    // wall balls, is the biggest recoverable leak.
+    expect(analysis.topLeaks[0].id).toBe("sledPull");
+    expect(analysis.topLeaks[0].recoverableSeconds).toBe(93);
+    expect(analysis.topLeaks[0].score).toBeGreaterThanOrEqual(analysis.topLeaks[1].score);
   });
 
   it("builds ordered race segments for visual reports", () => {
@@ -148,7 +163,7 @@ describe("buildAnalysis", () => {
       (station) => station.key === "wallBalls",
     );
 
-    expect(starterWallBalls?.benchmark).toBe(450);
+    expect(starterWallBalls?.benchmark).toBe(435);
     expect(eliteWallBalls?.benchmark).toBe(300);
     expect(starterWallBalls?.gap).toBe(0);
     expect(eliteWallBalls?.gap).toBe(110);
@@ -191,7 +206,7 @@ describe("buildAnalysis", () => {
     );
 
     expect(analysis.trainingPlan).toHaveLength(4);
-    expect(analysis.trainingPlan[0].focus).toContain("Wall balls");
+    expect(analysis.trainingPlan[0].focus).toContain("Sled pull");
     expect(analysis.trainingPlan[0].sessions[0]).toBe(
       analysis.topLeaks[0].recommendation,
     );
@@ -384,15 +399,16 @@ describe("athlete archetype", () => {
       "4:40",
       "4:55",
     ];
+    // Every station on its Competitive benchmark, SkiErg 25s over.
     const marginStationSplits: Record<StationKey, string> = {
-      ski: "4:40",
-      sledPush: "4:45",
-      sledPull: "5:00",
-      burpees: "5:30",
-      row: "4:20",
-      farmers: "3:30",
-      lunges: "5:00",
-      wallBalls: "6:00",
+      ski: "4:50",
+      sledPush: "2:48",
+      sledPull: "4:25",
+      burpees: "4:46",
+      row: "4:40",
+      farmers: "1:57",
+      lunges: "4:38",
+      wallBalls: "6:08",
     };
     const analysis = buildAnalysis(
       "Thin margin",
@@ -452,14 +468,14 @@ describe("calculation audit fixes", () => {
     // Every station sits on its Competitive benchmark except SkiErg, 60s over.
     // Wall balls is the longest station but proportionate, so it isn't a leak.
     const atBenchmark: Record<StationKey, string> = {
-      ski: "5:15",
-      sledPush: "4:45",
-      sledPull: "5:00",
-      burpees: "5:30",
-      row: "4:20",
-      farmers: "3:30",
-      lunges: "5:00",
-      wallBalls: "6:00",
+      ski: "5:25",
+      sledPush: "2:48",
+      sledPull: "4:25",
+      burpees: "4:46",
+      row: "4:40",
+      farmers: "1:57",
+      lunges: "4:38",
+      wallBalls: "6:08",
     };
     const analysis = buildAnalysis("Flow", "", "competitive", steadyRuns, atBenchmark);
     const segment = (id: string) => analysis.raceSegments.find((item) => item.id === id);
@@ -474,5 +490,89 @@ describe("calculation audit fixes", () => {
       .filter((item) => item.type === "station")
       .reduce((total, item) => total + item.targetSeconds, 0);
     expect(stationTargets).toBeCloseTo(analysis.targetStationAverageSeconds * 8, 6);
+  });
+});
+
+describe("target vs chip time", () => {
+  it("compares the target with the official finish when there is one", () => {
+    const analysis = buildAnalysis("Chip", "1:20:00", "competitive", steadyRuns, stationSplits, undefined, "hyrox", "1:31:00");
+
+    expect(analysis.targetBasis).toBe("official");
+    expect(analysis.chipFinishSeconds).toBe(5460);
+    expect(analysis.targetGapSeconds).toBe(5460 - 4800);
+    expect(analysis.requiredGainPercent).toBeCloseTo(660 / 5460, 6);
+  });
+
+  it("estimates chip time from typical Roxzone when no official finish is entered", () => {
+    const analysis = buildAnalysis("Estimate", "1:20:00", "competitive", steadyRuns, stationSplits);
+    const estimate = Math.round(analysis.finishSeconds / (1 - TYPICAL_ROXZONE_RATIO));
+
+    expect(analysis.targetBasis).toBe("estimated");
+    expect(analysis.chipFinishSeconds).toBe(estimate);
+    expect(analysis.targetGapSeconds).toBe(estimate - 4800);
+  });
+
+  it("keeps moving time for custom races, which have no Roxzone", () => {
+    const analysis = buildAnalysis("Custom", "25:00", "competitive", ["5:00", "5:00", "5:00"], {}, [], "custom");
+
+    expect(analysis.targetBasis).toBe("moving");
+    expect(analysis.chipFinishSeconds).toBe(900);
+    expect(analysis.targetGapSeconds).toBe(0);
+  });
+});
+
+describe("benchmark calibration (2025/26 Open Men results)", () => {
+  const bench = (key: string) => stations.find((station) => station.key === key)!.benchmarkSec;
+
+  it("puts Elite at the top 10% and Starter at the typical finisher", () => {
+    expect(bench("sledPush")).toEqual({ starter: 190, competitive: 168, elite: 145 });
+    expect(bench("farmers")).toEqual({ starter: 133, competitive: 117, elite: 101 });
+    expect(bench("wallBalls")).toEqual({ starter: 435, competitive: 368, elite: 300 });
+  });
+
+  it("orders every station Starter > Competitive > Elite", () => {
+    for (const station of stations) {
+      expect(station.benchmarkSec.starter).toBeGreaterThan(station.benchmarkSec.competitive);
+      expect(station.benchmarkSec.competitive).toBeGreaterThan(station.benchmarkSec.elite);
+    }
+  });
+});
+
+describe("TRYKA stations", () => {
+  it("take benchmark and coaching from the matching exercise, keeping saved keys", () => {
+    const tryka = getRaceFormatStations("tryka800");
+    const farmersSlot = tryka.find((station) => station.label.startsWith("Farmers"))!;
+    const rowerSlot = tryka.find((station) => station.label.startsWith("Rower"))!;
+    const farmers = stations.find((station) => station.key === "farmers")!;
+    const row = stations.find((station) => station.key === "row")!;
+
+    expect(farmersSlot.key).toBe("sledPush");
+    expect(farmersSlot.benchmarkSec).toEqual(farmers.benchmarkSec);
+    expect(farmersSlot.guidance).toBe(farmers.guidance);
+    expect(rowerSlot.key).toBe("farmers");
+    expect(rowerSlot.benchmarkSec).toEqual(row.benchmarkSec);
+    expect(tryka.find((station) => station.label.startsWith("Ram"))!.guidance).toMatch(/thruster/i);
+  });
+});
+
+describe("team divisions", () => {
+  it("shares station benchmarks between partners in doubles", () => {
+    const solo = buildAnalysis("Solo", "", "competitive", steadyRuns, stationSplits);
+    const doubles = buildAnalysis("Doubles", "", "competitive", steadyRuns, stationSplits, undefined, "hyrox", "", "doubles");
+    const soloWall = solo.stationResults.find((station) => station.key === "wallBalls")!;
+    const doublesWall = doubles.stationResults.find((station) => station.key === "wallBalls")!;
+
+    expect(doublesWall.benchmark).toBe(Math.round(soloWall.benchmark * TEAM_STATION_FACTOR));
+    expect(doubles.stationBenchmarkSummary).toMatch(/shared/i);
+  });
+});
+
+describe("pacing spread", () => {
+  it("measures run-to-run swings around the fade, so a steady fade isn't counted twice", () => {
+    const linearFade = ["4:50", "4:55", "5:00", "5:05", "5:10", "5:15", "5:20", "5:25"];
+    const analysis = buildAnalysis("Fade", "", "competitive", linearFade, initialStations);
+
+    expect(analysis.runFadeSeconds).toBeGreaterThan(0);
+    expect(analysis.runVolatilitySeconds).toBeLessThan(1);
   });
 });
