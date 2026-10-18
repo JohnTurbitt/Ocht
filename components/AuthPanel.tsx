@@ -1,7 +1,9 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
-import { AuthFormInput, AuthUser } from "@/lib/apiClient";
-import { AvatarMark } from "./AvatarMark";
+import { AuthFormInput, AuthUser, logOut } from "@/lib/apiClient";
+import { PatchAvatar } from "./PatchAvatar";
+import type { ResolvedPatch } from "@/lib/avatarPatch";
 import {
   Theme,
   applyTheme,
@@ -11,44 +13,47 @@ import {
   readPreferredTheme,
 } from "@/lib/preferences";
 import type { DistanceUnit } from "@/lib/units";
-import { OctagonSpinner } from "./OctagonSpinner";
+import { AuthDialog } from "./AuthDialog";
+import { revealOriginFrom, runThemeReveal, type RevealOrigin } from "@/lib/themeReveal";
+import type { AuthMode } from "@/lib/authForm";
+import { hasPremium } from "@/lib/premium";
 
 type AuthPanelProps = {
   user: AuthUser | null;
   loading: boolean;
   distanceUnit: DistanceUnit;
   onDistanceUnitChange: (unit: DistanceUnit) => void;
-  avatarColor: string;
-  avatarIcon: string;
+  avatar: ResolvedPatch;
   onLogin: (input: AuthFormInput) => Promise<void>;
   onSignup: (input: AuthFormInput) => Promise<void>;
-  initialMode?: AuthMode | null;
+  /** Opens the dialog from outside (URL param or a paywall); a new id reopens it. */
+  authRequest?: AuthRequest | null;
+  onStartTrial: () => Promise<void>;
 };
 
-export type AuthMode = "login" | "signup";
+export type AuthRequest = { mode: AuthMode; intent: "checkout" | null; id: number };
+
 
 export function AuthPanel({
   user,
   loading,
   distanceUnit,
   onDistanceUnitChange,
-  avatarColor,
-  avatarIcon,
+  avatar,
   onLogin,
   onSignup,
-  initialMode = null,
+  authRequest = null,
+  onStartTrial,
 }: AuthPanelProps) {
-  const [mode, setMode] = useState<AuthMode | null>(initialMode);
+  const [mode, setMode] = useState<AuthMode | null>(authRequest?.mode ?? null);
+  const [intent, setIntent] = useState<"checkout" | null>(authRequest?.intent ?? null);
   const [theme, setTheme] = useState<Theme>("light");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const accountRef = useRef<HTMLElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
   const displayName = user?.name || user?.email || "";
-  const userInitial = displayName.trim().charAt(0).toUpperCase() || "O";
-  const isPremium = user?.subscription === "ACTIVE";
+  const isPremium = hasPremium(user);
 
   useEffect(() => {
     const preferredTheme = readPreferredTheme();
@@ -59,10 +64,11 @@ export function AuthPanel({
   }, [onDistanceUnitChange]);
 
   useEffect(() => {
-    if (initialMode) {
-      setMode(initialMode);
+    if (authRequest) {
+      setMode(authRequest.mode);
+      setIntent(authRequest.intent);
     }
-  }, [initialMode]);
+  }, [authRequest]);
 
   useEffect(() => {
     if (!accountOpen) {
@@ -85,6 +91,7 @@ export function AuthPanel({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         closeAccountMenu();
+        accountTriggerRef.current?.focus();
       }
     }
 
@@ -97,27 +104,43 @@ export function AuthPanel({
     };
   }, [accountOpen]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSubmitting(true);
+  const closeDialog = useCallback(() => {
+    setMode(null);
+    setIntent(null);
+  }, []);
 
-    try {
-      if (mode === "signup") {
-        await onSignup({ email, password, name });
-      } else {
-        await onLogin({ email, password });
-      }
+  // Rendered beside every branch so the success orbit keeps playing after
+  // the panel switches to the signed-in avatar.
+  const authDialog = mode ? (
+    <AuthDialog
+      mode={mode}
+      onModeChange={setMode}
+      onClose={closeDialog}
+      onLogin={onLogin}
+      onSignup={onSignup}
+      intent={intent}
+      onStartTrial={onStartTrial}
+    />
+  ) : null;
 
-      setPassword("");
-    } finally {
-      setSubmitting(false);
-    }
+  // Same circular sweep as the theme tiles in Settings.
+  function updateTheme(nextTheme: Theme, origin?: RevealOrigin) {
+    if (nextTheme === theme) return;
+    persistTheme(nextTheme);
+    runThemeReveal(() => {
+      flushSync(() => setTheme(nextTheme));
+      applyTheme(nextTheme);
+    }, origin);
   }
 
-  function updateTheme(nextTheme: Theme) {
-    setTheme(nextTheme);
-    persistTheme(nextTheme);
-    applyTheme(nextTheme);
+  async function handleLogOut() {
+    setLoggingOut(true);
+    try {
+      await logOut();
+      window.location.assign("/");
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   function updateUnit(nextUnit: DistanceUnit) {
@@ -133,14 +156,14 @@ export function AuthPanel({
           <button
             type="button"
             className={theme === "light" ? "is-active" : undefined}
-            onClick={() => updateTheme("light")}
+            onClick={(event: MouseEvent<HTMLButtonElement>) => updateTheme("light", revealOriginFrom(event))}
           >
             Light
           </button>
           <button
             type="button"
             className={theme === "dark" ? "is-active" : undefined}
-            onClick={() => updateTheme("dark")}
+            onClick={(event: MouseEvent<HTMLButtonElement>) => updateTheme("dark", revealOriginFrom(event))}
           >
             Dark
           </button>
@@ -178,42 +201,69 @@ export function AuthPanel({
           <span className="auth-panel__avatar auth-panel__avatar--loading" aria-hidden="true" />
           <span className="auth-panel__chevron" aria-hidden="true" />
         </div>
+        {authDialog}
       </aside>
     );
   }
 
   if (user) {
     return (
-      <aside className="auth-panel auth-panel--signed-in auth-panel--compact">
-        <Link
-          href="/settings"
+      <aside className="auth-panel auth-panel--signed-in auth-panel--compact" ref={accountRef}>
+        <button
+          ref={accountTriggerRef}
+          type="button"
           className="auth-panel__account-trigger"
-          aria-label="Account settings"
+          aria-label={`Account menu for ${displayName}${isPremium ? ", Premium" : ""}`}
+          aria-expanded={accountOpen}
+          aria-controls={accountOpen ? "account-menu" : undefined}
+          onClick={() => setAccountOpen((isOpen) => !isOpen)}
         >
-          <span
-            className={
-              isPremium
-                ? "auth-panel__avatar auth-panel__avatar--premium"
-                : "auth-panel__avatar"
-            }
-            style={{ background: avatarColor }}
-            aria-hidden="true"
-          >
-            <AvatarMark icon={avatarIcon} initial={userInitial} />
+          <span className="auth-panel__avatar auth-panel__avatar--patch" aria-hidden="true">
+            <PatchAvatar patch={avatar} size={38} />
           </span>
           <span className="auth-panel__chevron" aria-hidden="true" />
-        </Link>
+        </button>
+
+        {accountOpen ? (
+          <div className="auth-panel__account-menu account-menu" id="account-menu" role="dialog" aria-label="Account">
+            <div className="account-menu__who">
+              <PatchAvatar patch={avatar} size={56} />
+              <div>
+                <strong>{user.name || "Your account"}</strong>
+                <span>{user.email}</span>
+                {isPremium ? <span className="account-menu__tier">Premium</span> : null}
+              </div>
+            </div>
+            <nav className="account-menu__links" aria-label="Race guides">
+              <span className="account-settings__label">Guides</span>
+              <Link href="/what-is-hyrox">What is HYROX?</Link>
+              <Link href="/what-is-tryka">What is TRYKA?</Link>
+              <Link href="/hyrox-pacing-calculator">Pacing calculator</Link>
+            </nav>
+            {settingsControls}
+            <div className="account-menu__foot">
+              <Link className="account-menu__settings" href="/settings">
+                Settings
+              </Link>
+              <button
+                type="button"
+                className="account-menu__logout"
+                onClick={() => void handleLogOut()}
+                disabled={loggingOut}
+              >
+                {loggingOut ? "Logging out..." : "Log out"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {authDialog}
       </aside>
     );
   }
 
   return (
     <aside
-      className={
-        mode
-          ? "auth-panel auth-panel--compact auth-panel--open"
-          : "auth-panel auth-panel--compact"
-      }
+      className="auth-panel auth-panel--compact"
       ref={accountRef}
     >
       <button
@@ -246,7 +296,7 @@ export function AuthPanel({
           {settingsControls}
           <div className="auth-panel__actions">
             <button
-              className="button-secondary auth-panel__menu-item"
+              className="btn btn--secondary auth-panel__menu-item"
               type="button"
               onClick={() => {
                 setMode("login");
@@ -256,7 +306,7 @@ export function AuthPanel({
               Log in
             </button>
             <button
-              className="button-secondary auth-panel__menu-item"
+              className="btn btn--secondary auth-panel__menu-item"
               type="button"
               onClick={() => {
                 setMode("signup");
@@ -269,83 +319,7 @@ export function AuthPanel({
         </div>
       ) : null}
 
-      {mode ? (
-        <div className="auth-panel__popover">
-          <div className="auth-panel__popover-header">
-            <div>
-              <span className="auth-panel__meta">
-                {mode === "signup" ? "Create account" : "Welcome back"}
-              </span>
-              <h2>{mode === "signup" ? "Join Ocht" : "Log in to Ocht"}</h2>
-            </div>
-            <button
-              className="auth-panel__close"
-              type="button"
-              onClick={() => setMode(null)}
-              aria-label="Close account form"
-            >
-              x
-            </button>
-          </div>
-          <p className="auth-panel__lead">
-            {mode === "signup"
-              ? "Save reports, track your targets and unlock premium race tools."
-              : "Access saved reports, billing and your default race settings."}
-          </p>
-          <form
-            className="auth-panel__form"
-            onSubmit={handleSubmit}
-          >
-            {mode === "signup" ? (
-              <label className="field">
-                <span>Name</span>
-                <input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Test Runner"
-                />
-              </label>
-            ) : null}
-            <label className="field auth-panel__email-field">
-              <span>Email</span>
-              <input
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="runner@example.com"
-                type="email"
-              />
-            </label>
-            <label className="field auth-panel__password-field">
-              <span>Password</span>
-              <input
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="At least 8 characters"
-                type="password"
-              />
-            </label>
-            {mode === "login" ? (
-              <Link className="auth-panel__forgot" href="/forgot-password">
-                Forgot password?
-              </Link>
-            ) : null}
-            <button type="submit" disabled={submitting || loading}>
-              {submitting ? (
-                <span className="button-loading">
-                  <OctagonSpinner size={18} />
-                  Working...
-                </span>
-              ) : mode === "signup" ? (
-                "Create account"
-              ) : (
-                "Sign in"
-              )}
-            </button>
-          </form>
-        </div>
-      ) : null}
+      {authDialog}
     </aside>
   );
 }
-
-

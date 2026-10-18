@@ -111,11 +111,8 @@ $poster-leak: #f06b5d;
   place-items: center;
   width: 64px;
   height: 64px;
+  // The stitched patch draws its own disc (components/PatchAvatar.tsx).
   border-radius: 50%;
-  background: $poster-lime;
-  color: $poster-lime-ink;
-  font-size: 30px;
-  font-weight: 800;
 }
 
 .race-poster__headline {

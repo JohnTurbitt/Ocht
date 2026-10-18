@@ -10,9 +10,10 @@ type OchtShieldProps = {
 };
 
 /**
- * The Ocht "8" shield mark used on the launch splash, header, and report.
- * Fills come from CSS classes (loader-shield-body / loader-shield-glyph) so
- * the mark adapts to the active theme instead of hardcoding acid green.
+ * The static Ocht "8" shield, for places that shouldn't move: share posters,
+ * the Premium badge, the archetype card and empty states. Anything animated
+ * uses OchtOrbit. Fills come from CSS classes (loader-shield-body /
+ * loader-shield-glyph); posters pass literal fills for image export.
  */
 export function OchtShield({ size = 26, className, title, fills }: OchtShieldProps) {
   const width = size;

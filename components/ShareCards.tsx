@@ -4,11 +4,11 @@ import { RefObject } from "react";
 import { Analysis, formatTime } from "@/lib/analysis";
 import { getRaceFormatOption } from "@/lib/raceFormats";
 import { assessTarget } from "@/lib/readiness";
-import { AvatarMark } from "./AvatarMark";
+import { PatchAvatar } from "./PatchAvatar";
+import { DEFAULT_PATCH, resolvePatch, type ResolvedPatch } from "@/lib/avatarPatch";
 import { OchtShield } from "./OchtShield";
 
-// One configurable race poster replaces the old fixed finish / archetype /
-// story cards. It always renders at real export pixels (1080 wide) and is
+// One configurable race poster. It always renders at real export pixels (1080 wide) and is
 // scaled down for previews, so what you see is exactly what gets exported.
 // Colours are a fixed export palette (see .race-poster in _share.scss) so a
 // poster looks identical whatever the app theme.
@@ -37,8 +37,7 @@ type RacePosterProps = {
   size: PosterSize;
   generatedDate: string;
   athleteName?: string;
-  avatarColor?: string;
-  avatarIcon?: string;
+  avatar?: ResolvedPatch;
   photoUrl?: string | null;
   showAthlete?: boolean;
   showWave?: boolean;
@@ -59,7 +58,7 @@ function RaceWave({ analysis }: { analysis: Analysis }) {
   const height = 190;
   const base = height - 34;
   const maxLeak = Math.max(1, ...segments.map((segment) => segment.leakSeconds));
-  const starts = segments.reduce<number[]>((acc, segment, index) => {
+  const starts = segments.reduce<number[]>((acc, _segment, index) => {
     acc.push(index === 0 ? 0 : acc[index - 1] + (segments[index - 1].actualSeconds / total) * width);
     return acc;
   }, []);
@@ -225,8 +224,7 @@ export function RacePoster({
   size,
   generatedDate,
   athleteName,
-  avatarColor,
-  avatarIcon,
+  avatar,
   photoUrl,
   showAthlete = true,
   showWave = true,
@@ -235,7 +233,6 @@ export function RacePoster({
   captureRef,
 }: RacePosterProps) {
   const formatLabel = getRaceFormatOption(analysis.raceFormat).label;
-  const initial = athleteName?.trim().charAt(0).toUpperCase() || "";
   const bestStation = [...analysis.stationResults]
     .filter((station) => station.seconds > 0)
     .sort((a, b) => a.gap - b.gap)[0];
@@ -278,8 +275,12 @@ export function RacePoster({
         </span>
         {showAthlete && athleteName ? (
           <span className="race-poster__athlete">
-            <span className="race-poster__avatar" style={{ background: avatarColor }}>
-              <AvatarMark icon={avatarIcon ?? "initial"} initial={initial} />
+            <span className="race-poster__avatar">
+              <PatchAvatar
+                patch={avatar ?? resolvePatch(DEFAULT_PATCH, { name: athleteName, raceCount: 0, premium: false })}
+                size={64}
+                plain
+              />
             </span>
             {athleteName}
           </span>

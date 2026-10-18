@@ -1,3 +1,5 @@
+import { EMAIL_PATTERN, MIN_PASSWORD_LENGTH } from "./authForm";
+
 export type AuthPayload = {
   email: string;
   password: string;
@@ -10,7 +12,6 @@ export type ProfilePayload = {
   defaultTargetTime: string;
 };
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const validLevels = ["starter", "competitive", "elite"];
 const timePattern = /^(\d{1,2}:)?[0-5]?\d:[0-5]\d$|^\d+$/;
 
@@ -31,11 +32,11 @@ export function validateAuthPayload(payload: unknown): {
   const name = readString((record as Record<string, unknown>).name);
   const errors: string[] = [];
 
-  if (!emailPattern.test(email)) {
+  if (!EMAIL_PATTERN.test(email)) {
     errors.push("Enter a valid email address.");
   }
 
-  if (password.length < 8) {
+  if (password.length < MIN_PASSWORD_LENGTH) {
     errors.push("Password must be at least 8 characters.");
   }
 

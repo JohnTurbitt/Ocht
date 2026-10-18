@@ -1,34 +1,39 @@
+// Drawn as a race course: two stations and a finish, not three equal cards.
 const steps = [
   {
-    number: "01",
-    title: "Log your splits",
-    body: "Run times, station times and your official finish if you've got it.",
+    marker: "Station 01",
+    tone: "lime",
+    title: "Enter your splits",
+    body: "Type them in from the results page, round by round. 8 runs, 8 stations, plus your official finish if you want the roxzone maths.",
   },
   {
-    number: "02",
-    title: "Ocht does the math",
-    body: "Pacing, roxzone tax and an athlete archetype, calculated rather than guessed.",
+    marker: "Station 02",
+    tone: "leak",
+    title: "See the leaks",
+    body: "Every segment against your target, ranked by time lost. Run fade, station drag and transition time, each shown separately.",
   },
   {
-    number: "03",
-    title: "See where you lost time",
-    body: "A ranked list of leaks so next race, you train the right thing.",
+    marker: "Finish",
+    tone: "finish",
+    title: "Train the gap",
+    body: "Get the sessions that win back the most time, and earn a patch for every race you log.",
   },
-];
+] as const;
 
 export function LandingHowItWorks() {
   return (
-    <section className="landing-section landing-how">
-      <p className="landing-section__kicker">How it works</p>
-      <h2>Three steps, one honest report</h2>
-      <div className="landing-how__steps">
-        {steps.map((step) => (
-          <article className="landing-how__step" key={step.number}>
-            <span className="landing-how__number">{step.number}</span>
-            <h3>{step.title}</h3>
-            <p>{step.body}</p>
-          </article>
-        ))}
+    <section className="landing-section landing-how" id="how-it-works">
+      <div className="landing-wrap">
+        <h2>Three stations. About two minutes.</h2>
+        <ol className="landing-how__course">
+          {steps.map((step) => (
+            <li className={`landing-how__step landing-how__step--${step.tone}`} key={step.marker}>
+              <span className="landing-how__marker">{step.marker}</span>
+              <h3>{step.title}</h3>
+              <p>{step.body}</p>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );

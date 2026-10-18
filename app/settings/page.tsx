@@ -5,39 +5,40 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Level, buildAnalysis, formatTime, levelLabels } from "@/lib/analysis";
 import { PREMIUM_SELF_SERVE_ENABLED } from "@/lib/featureFlags";
+import { usePlanPrice } from "@/lib/hooks/usePlanPrice";
+import { PREMIUM_FEATURES, SUPPORT_EMAIL, TRIAL_DAYS, hasPremium } from "@/lib/premium";
 import {
   AuthUser,
   ProfileFormInput,
   deleteAccount,
   getCurrentUser,
+  loadRemoteReports,
   logOut,
   openBillingPortal,
   resendEmailVerification,
   startCheckout,
   updateProfile,
 } from "@/lib/apiClient";
-import { AVATAR_ICONS, AvatarMark } from "@/components/AvatarMark";
+import { PatchAvatar } from "@/components/PatchAvatar";
+import { PatchEditor } from "@/components/PatchEditor";
+import { DEFAULT_PATCH, persistAvatarPatch, readAvatarPatch, resolvePatch, type PatchConfig } from "@/lib/avatarPatch";
 import {
   ThemePreference,
   applyTheme,
-  avatarColors,
-  persistAvatarColor,
-  persistAvatarIcon,
   persistDistanceUnit,
   persistShowHints,
   persistTheme,
-  readAvatarColor,
-  readAvatarIcon,
   readPreferredDistanceUnit,
   readThemePreference,
   resolveShowHints,
   resolveTheme,
 } from "@/lib/preferences";
+import { revealOriginFrom, runThemeReveal, type RevealOrigin } from "@/lib/themeReveal";
 import { flushSync } from "react-dom";
 import { sampleReportPreset } from "@/lib/reportPresets";
 import { POSTER_SIZES, RacePoster } from "@/components/ShareCards";
 import type { DistanceUnit } from "@/lib/units";
-import { OctagonSpinner } from "@/components/OctagonSpinner";
+import { OchtOrbit } from "@/components/OchtOrbit";
 import { PremiumBadge } from "@/components/PremiumBadge";
 
 type Section = "profile" | "appearance" | "billing" | "privacy";
@@ -87,11 +88,11 @@ export default function SettingsPage() {
     }
   }, []);
 
-  // Preferences
   const [theme, setTheme] = useState<ThemePreference>("dark");
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>("km");
-  const [avatarColor, setAvatarColor] = useState<string>(avatarColors[0]);
-  const [avatarIcon, setAvatarIcon] = useState<string>("initial");
+  const [avatarPatch, setAvatarPatch] = useState<PatchConfig>(DEFAULT_PATCH);
+  // Races logged, for the race-count letters on the patch.
+  const [raceCount, setRaceCount] = useState(0);
   const [showHints, setShowHints] = useState(true);
   // The appearance preview renders the real share card on the sample race,
   // so avatar changes show exactly as they will on an exported image.
@@ -109,18 +110,17 @@ export default function SettingsPage() {
     [],
   );
 
-  // Profile form
   const [profileName, setProfileName] = useState("");
   const [profileLevel, setProfileLevel] = useState<Level>("competitive");
   const [profileTargetTime, setProfileTargetTime] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  // Billing
   const [billingLoading, setBillingLoading] = useState(false);
 
-  // Privacy
   const [stravaConnected, setStravaConnected] = useState<boolean | null>(null);
   const [stravaSyncedAt, setStravaSyncedAt] = useState<string | null>(null);
+  const [billingError, setBillingError] = useState<string | null>(null);
+  const planPrice = usePlanPrice();
   const [stravaDisconnecting, setStravaDisconnecting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -141,6 +141,11 @@ export default function SettingsPage() {
         }
 
         setUser(currentUser);
+        loadRemoteReports()
+          .then((reports) => {
+            if (!cancelled) setRaceCount(reports.length);
+          })
+          .catch(() => {});
         setProfileName(currentUser.name ?? "");
         setProfileLevel(currentUser.defaultLevel);
         setProfileTargetTime(currentUser.defaultTargetTime);
@@ -161,8 +166,7 @@ export default function SettingsPage() {
     setTheme(t);
     applyTheme(resolveTheme(t));
     setDistanceUnit(readPreferredDistanceUnit());
-    setAvatarColor(readAvatarColor());
-    setAvatarIcon(readAvatarIcon());
+    setAvatarPatch(readAvatarPatch());
     setShowHints(resolveShowHints());
   }, []);
 
@@ -190,15 +194,14 @@ export default function SettingsPage() {
       .catch(() => {});
   }, [activeSection, stravaConnected]);
 
-  const isPremium = user?.subscription === "ACTIVE";
+  const isPremium = hasPremium(user);
   const canManageBilling =
     user?.subscription === "ACTIVE" || user?.subscription === "PAST_DUE";
   const canUpgrade =
     user?.subscription === "FREE" || user?.subscription === "CANCELED";
   const displayName = user?.name || user?.email || "";
-  const userInitial = displayName.trim().charAt(0).toUpperCase() || "O";
+  const avatar = resolvePatch(avatarPatch, { name: displayName, raceCount, premium: isPremium });
 
-  // Handlers
   async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) return;
@@ -220,37 +223,12 @@ export default function SettingsPage() {
     await resendEmailVerification();
   }
 
-  function handleThemeChange(nextTheme: ThemePreference, origin?: { x: number; y: number }) {
+  function handleThemeChange(nextTheme: ThemePreference, origin?: RevealOrigin) {
     persistTheme(nextTheme);
-
-    const root = document.documentElement;
-    const doc = document as Document & {
-      startViewTransition?: (callback: () => void) => { finished: Promise<void> };
-    };
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const commit = () => {
+    runThemeReveal(() => {
       flushSync(() => setTheme(nextTheme));
       applyTheme(resolveTheme(nextTheme));
-    };
-
-    if (!doc.startViewTransition || reduceMotion || !origin) {
-      commit();
-      return;
-    }
-
-    // Circular reveal from the tile that was clicked: the new theme grows out
-    // of the pointer position over the old one.
-    const radius = Math.hypot(
-      Math.max(origin.x, window.innerWidth - origin.x),
-      Math.max(origin.y, window.innerHeight - origin.y),
-    );
-    root.style.setProperty("--reveal-x", `${origin.x}px`);
-    root.style.setProperty("--reveal-y", `${origin.y}px`);
-    root.style.setProperty("--reveal-r", `${radius}px`);
-    root.classList.add("is-theme-reveal");
-    doc.startViewTransition(commit).finished.finally(() => {
-      root.classList.remove("is-theme-reveal");
-    });
+    }, origin);
   }
 
   function handleDistanceUnitChange(unit: DistanceUnit) {
@@ -263,30 +241,30 @@ export default function SettingsPage() {
     setShowHints(show);
   }
 
-  function handleAvatarColorChange(color: string) {
-    persistAvatarColor(color);
-    setAvatarColor(color);
+  function handleAvatarPatchChange(next: PatchConfig) {
+    persistAvatarPatch(next);
+    setAvatarPatch(next);
   }
 
-  function handleAvatarIconChange(icon: string) {
-    persistAvatarIcon(icon);
-    setAvatarIcon(icon);
-  }
-
+  // A failed hand-off to Stripe says so here instead of failing silently.
   async function handleStartCheckout() {
     setBillingLoading(true);
+    setBillingError(null);
     try {
       window.location.href = await startCheckout("/settings?section=billing");
-    } finally {
+    } catch (error) {
+      setBillingError(error instanceof Error ? error.message : "Ocht couldn't open checkout. Try again.");
       setBillingLoading(false);
     }
   }
 
   async function handleManageBilling() {
     setBillingLoading(true);
+    setBillingError(null);
     try {
       window.location.href = await openBillingPortal("/settings?section=billing");
-    } finally {
+    } catch (error) {
+      setBillingError(error instanceof Error ? error.message : "Ocht couldn't open billing. Try again.");
       setBillingLoading(false);
     }
   }
@@ -353,7 +331,7 @@ export default function SettingsPage() {
 
   const busyLabel = (label: string) => (
     <span className="button-loading">
-      <OctagonSpinner size={16} />
+      <OchtOrbit size={18} tone="inline" />
       {label}
     </span>
   );
@@ -363,16 +341,11 @@ export default function SettingsPage() {
       {topbar}
 
       <div className="settings-layout">
-        {/* Sidebar: who you are, then the sections. The top bar no longer
-            repeats the avatar. */}
+        {/* Sidebar: who you are, then the sections. */}
         <aside className="settings-sidebar">
           <div className="settings-sidebar__user">
-            <span
-              className={isPremium ? "auth-panel__avatar auth-panel__avatar--premium" : "auth-panel__avatar"}
-              style={{ background: avatarColor }}
-              aria-hidden="true"
-            >
-              <AvatarMark icon={avatarIcon} initial={userInitial} />
+            <span className="auth-panel__avatar auth-panel__avatar--patch" aria-hidden="true">
+              <PatchAvatar patch={avatar} size={44} />
             </span>
             <div className="settings-sidebar__user-info">
               <strong>{displayName}</strong>
@@ -443,7 +416,7 @@ export default function SettingsPage() {
                       <div className="settings-verify-strip">
                         <p>Verify your email to keep account recovery reliable.</p>
                         <button
-                          className="button-secondary"
+                          className="btn btn--secondary"
                           type="button"
                           onClick={() => void handleResendVerification()}
                           disabled={submitting}
@@ -512,16 +485,8 @@ export default function SettingsPage() {
               <aside className="appearance-preview" aria-label="Live preview">
                 <span className="appearance-preview__label">Live preview</span>
                 <div className="appearance-preview__identity">
-                  <span
-                    className={
-                      isPremium
-                        ? "auth-panel__avatar auth-panel__avatar--premium appearance-preview__avatar"
-                        : "auth-panel__avatar appearance-preview__avatar"
-                    }
-                    style={{ background: avatarColor }}
-                    aria-hidden="true"
-                  >
-                    <AvatarMark icon={avatarIcon} initial={userInitial} />
+                  <span className="auth-panel__avatar auth-panel__avatar--patch appearance-preview__avatar" aria-hidden="true">
+                    <PatchAvatar patch={avatar} size={56} />
                   </span>
                   <div>
                     <strong>{displayName}</strong>
@@ -558,8 +523,7 @@ export default function SettingsPage() {
                         size="post"
                         generatedDate="Sample race"
                         athleteName={user.name ?? ""}
-                        avatarColor={avatarColor}
-                        avatarIcon={avatarIcon}
+                        avatar={avatar}
                       />
                     </div>
                   </div>
@@ -583,10 +547,7 @@ export default function SettingsPage() {
                           aria-checked={theme === option.id}
                           className={theme === option.id ? "theme-tile is-active" : "theme-tile"}
                           onClick={(event: MouseEvent<HTMLButtonElement>) =>
-                            handleThemeChange(option.id, {
-                              x: event.clientX || event.currentTarget.getBoundingClientRect().left,
-                              y: event.clientY || event.currentTarget.getBoundingClientRect().top,
-                            })
+                            handleThemeChange(option.id, revealOriginFrom(event))
                           }
                         >
                           <span className={`theme-tile__art theme-tile__art--${option.id}`} aria-hidden="true">
@@ -653,49 +614,14 @@ export default function SettingsPage() {
 
               <section className="settings-group" aria-labelledby="settings-group-avatar">
                 <h2 className="settings-group__title" id="settings-group-avatar">Avatar</h2>
-                <div className="settings-row">
-                  <div className="settings-row__label">
-                    <b>Mark</b>
-                    <small>Shown in the header and on share posters.</small>
-                  </div>
-                  <div className="settings-row__control">
-                    <div className="avatar-icons">
-                      {AVATAR_ICONS.map((option) => (
-                        <button
-                          key={option.id}
-                          type="button"
-                          className={option.id === avatarIcon ? "avatar-icon is-active" : "avatar-icon"}
-                          style={{ background: avatarColor }}
-                          onClick={() => handleAvatarIconChange(option.id)}
-                          aria-label={`${option.label} avatar`}
-                          aria-pressed={option.id === avatarIcon}
-                        >
-                          <AvatarMark icon={option.id} initial={userInitial} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <div className="settings-row">
-                  <div className="settings-row__label">
-                    <b>Colour</b>
-                  </div>
-                  <div className="settings-row__control">
-                    <div className="avatar-swatches">
-                      {avatarColors.map((color) => (
-                        <button
-                          key={color}
-                          type="button"
-                          className={color === avatarColor ? "avatar-swatch is-active" : "avatar-swatch"}
-                          style={{ background: color }}
-                          onClick={() => handleAvatarColorChange(color)}
-                          aria-label={`Use ${color} avatar colour`}
-                          aria-pressed={color === avatarColor}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                <PatchEditor
+                  config={avatarPatch}
+                  onChange={handleAvatarPatchChange}
+                  name={displayName}
+                  raceCount={raceCount}
+                  premium={isPremium}
+                  onSeePremium={() => switchSection("billing")}
+                />
               </section>
             </div>
           )}
@@ -716,27 +642,36 @@ export default function SettingsPage() {
                   </div>
                   <div className="settings-plan-card__desc">
                     {user.subscription === "PAST_DUE"
-                      ? "Payment past due. Please update your billing details."
+                      ? "Your last payment didn't go through. Update your card to keep Premium and your gold thread."
                       : isPremium
                         ? "Full access to all features and insights."
-                        : "Upgrade to unlock Fitness Insights, Race Blueprint and more."}
+                        : `Try Premium free for ${TRIAL_DAYS} days${planPrice ? `, then ${planPrice.amount} ${planPrice.per}` : ""}. Cancel before day ${TRIAL_DAYS} and you won't be charged.`}
                   </div>
+                  {canUpgrade ? (
+                    <ul className="settings-plan-card__features">
+                      {PREMIUM_FEATURES.map((feature) => (
+                        <li key={feature}>{feature}</li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
                 {canUpgrade && PREMIUM_SELF_SERVE_ENABLED && (
                   <button
-                    className="button-secondary auth-panel__upgrade"
+                    className="btn btn--primary btn--cut"
                     type="button"
                     onClick={() => void handleStartCheckout()}
                     disabled={billingLoading}
                   >
-                    {billingLoading ? busyLabel("Opening...") : "Upgrade to premium"}
+                    {billingLoading ? busyLabel("Opening...") : `Start ${TRIAL_DAYS}-day free trial`}
                   </button>
                 )}
+                {billingError ? (
+                  <p className="settings-plan-card__error" role="alert">{billingError}</p>
+                ) : null}
                 {canUpgrade && !PREMIUM_SELF_SERVE_ENABLED && (
                   <p className="settings-beta-note">
-                    Beta testers only — email{" "}
-                    <a href="mailto:support@ocht.app">support@ocht.app</a> for
-                    early access.
+                    Premium is open to beta testers right now. Email{" "}
+                    <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> for early access.
                   </p>
                 )}
               </div>
@@ -751,7 +686,7 @@ export default function SettingsPage() {
                     </div>
                     <div className="settings-row__control settings-row__control--end">
                       <button
-                        className="button-secondary"
+                        className="btn btn--secondary"
                         type="button"
                         onClick={() => void handleManageBilling()}
                         disabled={billingLoading}
@@ -793,7 +728,7 @@ export default function SettingsPage() {
                     )}
                     {stravaConnected === true && (
                       <button
-                        className="button-secondary"
+                        className="btn btn--secondary"
                         type="button"
                         onClick={() => void handleStravaDisconnect()}
                         disabled={stravaDisconnecting}
@@ -813,7 +748,7 @@ export default function SettingsPage() {
                     <small>Your account and every saved report, as JSON.</small>
                   </div>
                   <div className="settings-row__control settings-row__control--end">
-                    <a className="button-secondary" href="/api/auth/me/export">Download data</a>
+                    <a className="btn btn--secondary" href="/api/auth/me/export">Download data</a>
                   </div>
                 </div>
               </section>
@@ -833,7 +768,7 @@ export default function SettingsPage() {
                         <p>Are you sure? We recommend downloading your data first.</p>
                         <div className="settings-danger-actions">
                           <button
-                            className="button-secondary"
+                            className="btn btn--secondary"
                             type="button"
                             onClick={() => setDeleteConfirmOpen(false)}
                             disabled={deleting}

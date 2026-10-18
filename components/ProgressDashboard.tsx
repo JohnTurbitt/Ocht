@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatTime } from "@/lib/analysis";
+import { formatTime, formatSignedTime } from "@/lib/analysis";
 import { buildProgressSeries, buildStationTrends, type ProgressPoint } from "@/lib/progress";
 import { distinctRaces } from "@/lib/raceHistory";
 import { SavedReport } from "@/lib/reportStorage";
+import { shortDate } from "@/lib/dates";
 
 type ProgressDashboardProps = {
   reports: SavedReport[];
@@ -53,16 +54,6 @@ const METRICS: {
     note: "Time still to find against the target you set for that race.",
   },
 ];
-
-function shortDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
-function signedTime(seconds: number) {
-  const rounded = Math.round(seconds);
-  if (rounded === 0) return "0:00";
-  return `${rounded > 0 ? "+" : "−"}${formatTime(Math.abs(rounded))}`;
-}
 
 function TrendChart({
   points,
@@ -218,7 +209,7 @@ export function ProgressDashboard({ reports }: ProgressDashboardProps) {
                     latestChange < 0 ? "is-better" : latestChange > 0 ? "is-worse" : undefined
                   }
                 >
-                  {signedTime(latestChange)}
+                  {formatSignedTime(latestChange)}
                 </b>{" "}
                 on {shortDate(previous!.createdAt)}
               </>
@@ -227,7 +218,7 @@ export function ProgressDashboard({ reports }: ProgressDashboardProps) {
         </div>
         <div className="trend-stat">
           <span>Since first race</span>
-          <strong>{summary.count > 1 ? signedTime(sinceFirst) : "—"}</strong>
+          <strong>{summary.count > 1 ? formatSignedTime(sinceFirst) : "—"}</strong>
           <small>
             across {summary.count} {summary.count === 1 ? "race" : "races"}
           </small>

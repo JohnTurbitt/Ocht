@@ -60,12 +60,13 @@ const articleJsonLd = {
 
 export default function WhatIsHyroxPage() {
   return (
-    <main className="format-page">
+    <>
+      <PublicHeader current="/what-is-hyrox" />
+    <main id="main-content" className="format-page">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
       />
-      <PublicHeader current="/what-is-hyrox" />
 
       <FormatHero
         title="What is HYROX?"
@@ -198,5 +199,6 @@ export default function WhatIsHyroxPage() {
         secondary={{ href: "/hyrox-pacing-calculator?format=hyrox", label: "Or plan your first race" }}
       />
     </main>
+    </>
   );
 }

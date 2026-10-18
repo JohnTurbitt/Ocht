@@ -11,65 +11,9 @@
   .demo-modal__example {
     grid-template-columns: 1fr 1fr;
   }
-
-  .site-header {
-    display: grid;
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-
-  .site-header__actions {
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  .site-header__nav {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .events-menu,
-  .events-menu__trigger {
-    width: 100%;
-  }
-
-  .events-menu__trigger {
-    justify-content: center;
-    border-color: var(--line);
-    background: var(--field);
-  }
-
-  .events-menu__panel {
-    left: 0;
-    width: min(520px, calc(100vw - 28px));
-  }
 }
 
 @media (max-width: 640px) {
-  .site-header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .site-header__actions {
-    display: contents;
-  }
-
-  .site-header__actions:has(.auth-panel--compact) {
-    display: flex;
-    grid-column: 2;
-    grid-row: 1;
-    gap: 8px;
-    align-items: center;
-    justify-self: end;
-  }
-
-  /* Events moves to the bottom nav on mobile */
-  .site-header__nav {
-    display: none;
-  }
-
   .auth-panel {
     min-width: 0;
   }
@@ -93,8 +37,7 @@
     grid-template-columns: 1fr;
   }
 
-  .race-cockpit,
-  .report-strip {
+  .race-cockpit {
     grid-template-columns: 1fr;
   }
 
@@ -133,16 +76,6 @@
   .training-context-grid,
   .running-diagnosis__metrics,
   .running-diagnosis__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .benchmark-context,
-  .history-compare,
-  .history-progression__metrics {
-    grid-template-columns: 1fr;
-  }
-
-  .history-compare__panel {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -237,7 +170,6 @@
     }
   }
 
-
   .auth-panel {
     grid-column: 1 / -1;
     width: 100%;
@@ -248,31 +180,9 @@
     width: auto;
   }
 
-  .auth-panel__signed-out {
-    display: grid;
-    border-radius: 12px;
-    padding: 10px;
-  }
-
-  .auth-panel__switch {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .auth-panel__switch button,
   .auth-panel__actions,
   .auth-panel--signed-in button {
     width: 100%;
-  }
-
-  .auth-panel__popover {
-    position: static;
-    width: 100%;
-    margin-top: 10px;
-  }
-
-  .auth-panel__popover::before {
-    display: none;
   }
 
   .auth-panel--signed-in {
@@ -291,8 +201,7 @@
     min-width: 58px;
   }
 
-  .auth-panel__account-menu,
-  .profile-form {
+  .auth-panel__account-menu {
     position: static;
     width: 100%;
     margin-top: 10px;
@@ -307,28 +216,12 @@
     gap: 8px;
   }
 
-  .profile-form {
-    grid-template-columns: 1fr;
-  }
-
-  .profile-form button {
-    width: 100%;
-  }
-
   .leak-card {
     display: grid;
   }
 
   .leak-card strong {
     justify-self: start;
-  }
-
-  .paywall {
-    grid-template-columns: 1fr;
-  }
-
-  .paywall button {
-    width: 100%;
   }
 
   .report-actions {
@@ -339,104 +232,13 @@
     width: 100%;
   }
 
-  .history-compare__panel {
-    grid-template-columns: 1fr;
-  }
-
-  .history-progression__metrics {
-    grid-template-columns: 1fr;
-  }
-
   .share-preview-modal {
     align-items: start;
     padding: 12px;
   }
 
-  .share-carousel {
-    min-height: 0;
-    max-height: none;
-    overflow: visible;
-    border-radius: 10px;
-    padding: 12px;
-    gap: 10px;
-  }
-
-  .share-carousel__header {
-    align-items: flex-start;
-    flex-direction: row;
-  }
-
-  .share-carousel__header button {
-    width: auto;
-    min-height: 40px;
-    padding: 8px 12px;
-  }
-
-  .share-carousel__content button,
-  .share-carousel__buttons button {
-    width: 100%;
-  }
-
-  .share-carousel__track {
-    grid-auto-columns: minmax(86%, 1fr);
-    align-items: start;
-    padding-bottom: 0;
-  }
-
-  .share-carousel__slide,
-  .share-carousel__slide--poster {
-    grid-template-columns: 1fr;
-    min-height: auto;
-    padding: 10px;
-  }
-
-  .share-carousel__copy-preview,
-  .share-carousel__file-preview,
-  .share-preview__report {
-    max-height: 330px;
-    overflow: hidden;
-  }
-
-  .share-carousel__copy-preview p,
-  .share-preview__report p,
-  .share-carousel__content p {
-    font-size: 0.92rem;
-  }
-
-  .share-carousel__content {
-    align-content: start;
-  }
-
-  .share-preview__report {
-    grid-template-columns: 1fr;
-  }
-
-  .share-preview__report div {
-    padding: 10px;
-  }
-
-  .share-preview__report strong {
-    font-size: 1.1rem;
-  }
-
-  .share-preview__poster-mini {
-    width: 132px;
-    height: 235px;
-  }
-
-  .share-preview__poster-mini .poster-card {
-    width: 420px;
-    transform: scale(0.314);
-  }
-
   .station-table div {
     align-items: flex-start;
-  }
-
-  .poster-card,
-  .race-story__phases,
-  .race-story__readouts {
-    grid-template-columns: 1fr;
   }
 
   .segment-insight {
@@ -496,41 +298,7 @@
     font-size: 0.66rem;
   }
 
-  .race-flow__segment {
-    min-width: 62px;
-  }
-
-  .race-flow__segment,
-  .race-flow__segment--station,
-  .race-flow__segment--run {
-    min-height: 108px;
-  }
-
-  .heatmap-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .heatmap__cell {
-    min-height: 86px;
-  }
-
-  .poster-card {
-    width: 100%;
-  }
-
-  .poster-card__highlights {
-    grid-template-columns: 1fr;
-  }
-
-  .simulator__inputs {
-    grid-template-columns: 1fr;
-  }
-
   .formula-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .training-plan {
     grid-template-columns: 1fr;
   }
 
@@ -538,19 +306,6 @@
   .running-diagnosis__metrics,
   .running-diagnosis__grid {
     grid-template-columns: 1fr;
-  }
-
-  .history-card,
-  .history-card__metrics {
-    grid-template-columns: 1fr;
-  }
-
-  .history-card__actions {
-    display: grid;
-  }
-
-  .history-card__actions button {
-    width: 100%;
   }
 
   .site-footer {
@@ -573,8 +328,7 @@
 // pointer type rather than width so touch laptops and tablets get it too,
 // while mouse users keep the denser desktop sizing.
 @media (pointer: coarse) {
-  .modal-close,
-  .auth-panel__close {
+  .modal-close {
     width: 44px;
     min-width: 44px;
     height: 44px;
@@ -585,34 +339,7 @@
   .training-context-input__header button,
   .field .station-name-input,
   .account-settings__switch button,
-  .avatar-icon,
-  .settings-pb__view,
-  .settings-menu__switch button,
-  .progress-trend__toggle button,
-  .progress-filter button,
   .preset-actions button {
     min-height: 44px;
-  }
-
-  .intro-trust a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-
-  // The swatch stays a 22px dot; an invisible ring widens what a thumb can
-  // hit, and the wider gap keeps neighbouring rings from overlapping.
-  .avatar-swatches {
-    gap: 22px;
-  }
-
-  .avatar-swatch {
-    position: relative;
-  }
-
-  .avatar-swatch::after {
-    content: "";
-    position: absolute;
-    inset: -11px;
   }
 }

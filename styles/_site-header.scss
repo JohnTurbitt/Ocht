@@ -1,0 +1,510 @@
+// styles/_site-header.scss
+// The one header for every page (components/SiteHeader.tsx). In the app it
+// carries the report tabs, the next-race chip and the account menu; on public
+// pages, the race guides and log in / sign up. Loads after _layout and
+// _responsive so its tab overrides win at equal specificity.
+
+:root {
+  --site-header-h: 56px;
+}
+
+.skip-link {
+  position: absolute;
+  top: -80px;
+  left: 12px;
+  z-index: 200;
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: var(--action-bg);
+  color: var(--action-text);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 8px;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 28px;
+  min-height: var(--site-header-h);
+  border-bottom: 1px solid var(--line);
+  // Same left/right edge as .workspace (max 1120px, centred, same gutter), so
+  // the logo lines up with the content below it.
+  padding: 0 max(clamp(18px, 5vw, 72px), calc((100% - 1120px) / 2 + clamp(18px, 5vw, 72px)));
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 22px rgba(22, 28, 18, 0.06);
+}
+
+.site-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.site-header__orbit {
+  display: grid;
+}
+
+.site-header__wordmark {
+  color: var(--ink);
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.site-header__wordmark em {
+  /* Always brand lime: the logo's full stop, exempt from the light-theme
+     text-contrast swap (see styles/_loader.scss on the shield mark). */
+  color: #c8ff2e;
+  font-style: normal;
+}
+
+.site-header__middle {
+  display: flex;
+  align-self: stretch;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.site-header__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.site-header a:focus-visible,
+.site-header button:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+// ── App tabs, moved up into the bar ────────────────────────────────────
+@media (min-width: 641px) {
+  .site-header .tab-bar {
+    flex: 1;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 2px;
+    border-bottom: 0;
+    padding: 0;
+  }
+
+  .site-header .tab-bar__tab {
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
+    padding: 0 12px;
+    color: var(--muted);
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    font-size: 1.02rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  // Hover is a quiet hint; only the current tab gets the lime bar.
+  .site-header .tab-bar__tab:hover {
+    border-bottom-color: color-mix(in srgb, var(--ink) 22%, transparent);
+    color: var(--ink);
+  }
+
+  .site-header .tab-bar__tab.is-active {
+    border-bottom-color: var(--action-bg);
+    color: var(--ink);
+  }
+
+  .site-header .tab-bar__tab:focus-visible {
+    outline-offset: -6px;
+  }
+
+  // Record keeps its outlined pill, sitting at the end of the tabs.
+  .site-header .tab-bar__record {
+    align-self: center;
+    min-height: 38px;
+    margin: 0 0 0 auto;
+    border: 1.5px solid var(--lime);
+    padding: 0 16px 0 10px;
+    color: var(--lime);
+  }
+
+  .site-header .tab-bar__record:hover,
+  .site-header .tab-bar__record:focus-visible {
+    border-color: var(--action-bg);
+    background: var(--action-bg);
+    color: var(--action-text);
+  }
+
+  .site-header .tab-bar__record:focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+// ── Next-race chip ─────────────────────────────────────────────────────
+.events-menu {
+  position: relative;
+}
+
+.race-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 38px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 12px;
+  background: var(--field);
+  color: var(--ink);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.race-chip:hover,
+.race-chip[aria-expanded="true"] {
+  border-color: var(--lime);
+  background: var(--field);
+}
+
+.race-chip__dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--action-bg);
+}
+
+.race-chip__dot--tryka {
+  border: 2px solid var(--ink);
+  background: transparent;
+}
+
+.race-chip__dot--none {
+  background: var(--muted);
+}
+
+.race-chip__name {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.race-chip__days {
+  color: var(--lime);
+  font-variant-numeric: tabular-nums;
+}
+
+.race-chip__name + .race-chip__days::before {
+  content: "· ";
+  color: var(--muted);
+}
+
+.race-chip__caret {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.15s ease;
+}
+
+.race-chip[aria-expanded="true"] .race-chip__caret {
+  transform: rotate(225deg) translate(-1px, -1px);
+}
+
+// ── Public pages: the guides sit beside log in / sign up ────────────────
+.site-header--public .site-header__middle {
+  justify-content: flex-end;
+}
+
+.site-header__guides {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.site-header__guides a,
+.site-header__login {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.site-header__guides a:hover,
+.site-header__login:hover {
+  border-bottom-color: color-mix(in srgb, var(--ink) 22%, transparent);
+  color: var(--ink);
+}
+
+.site-header__guides a[aria-current="page"] {
+  border-bottom-color: var(--action-bg);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.site-header__cta {
+  white-space: nowrap;
+}
+
+// ── Account menu (components/AuthPanel.tsx) ────────────────────────────
+.account-menu {
+  gap: 12px;
+  border-radius: 12px;
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--site-header-h) - 24px);
+  overflow-y: auto;
+}
+
+.account-menu__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 4px 12px;
+  border-bottom: 1px solid var(--line);
+
+  > div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  strong {
+    margin: 0;
+    color: var(--ink);
+    font-size: 1rem;
+  }
+
+  span {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+  }
+}
+
+.account-menu__tier {
+  justify-self: start;
+  margin-top: 4px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: var(--action-bg);
+  color: var(--action-text) !important;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.7rem !important;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.account-menu__links {
+  display: grid;
+  gap: 2px;
+
+  .account-settings__label {
+    padding: 0 4px 4px;
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    border-radius: 8px;
+    padding: 0 8px;
+    color: var(--ink);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  a:hover {
+    background: var(--field);
+  }
+}
+
+.account-menu .account-settings {
+  margin: 0;
+}
+
+.account-menu__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.account-menu__settings {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 8px;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--lime);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.account-menu__logout {
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.account-menu__logout:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+// The jump nav in a report sticks just under the header.
+.report-jump-nav {
+  top: calc(var(--site-header-h) + 8px);
+}
+
+// ── Laptops and tablets: one row, tightened ────────────────────────────
+@media (min-width: 641px) and (max-width: 1080px) {
+  .site-header {
+    column-gap: 14px;
+  }
+
+  .site-header .tab-bar__tab {
+    padding: 0 8px;
+    font-size: 0.92rem;
+  }
+
+  .race-chip__name {
+    display: none;
+  }
+
+  .race-chip__name + .race-chip__days::before {
+    content: none;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 860px) {
+  // The shield carries the brand; Record shrinks to its stopwatch.
+  .site-header__wordmark {
+    display: none;
+  }
+
+  .site-header .tab-bar__record {
+    padding: 0 8px;
+  }
+
+  .site-header .tab-bar__record .tab-bar__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+// ── Public header on narrow screens: guides drop to their own row ───────
+@media (max-width: 760px) {
+  .site-header--public {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-top: 6px;
+  }
+
+  .site-header--public .site-header__actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .site-header--public .site-header__middle {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    border-top: 1px solid var(--line);
+  }
+
+  .site-header__guides {
+    justify-content: space-between;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .site-header__guides a,
+  .site-header__login {
+    padding: 0 6px;
+    font-size: 0.82rem;
+  }
+}
+
+// ── Phones ─────────────────────────────────────────────────────────────
+@media (max-width: 640px) {
+  .site-header {
+    column-gap: 10px;
+    padding-right: 14px;
+    padding-left: 14px;
+    // No blur here: a filter would make the header the containing block for
+    // the fixed bottom tab bar inside it, pinning that bar to the header.
+    background: var(--panel);
+    backdrop-filter: none;
+  }
+
+  .race-chip {
+    min-height: 44px;
+  }
+
+  .race-calendar {
+    position: fixed;
+    top: calc(var(--site-header-h) + env(safe-area-inset-top, 0px) + 8px);
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: calc(100dvh - var(--site-header-h) - var(--tabbar-h, 66px) - 40px);
+  }
+
+  .report-jump-nav {
+    top: var(--site-header-h);
+  }
+}
+
+@media (pointer: coarse) {
+  .race-chip {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .race-chip__caret {
+    transition: none;
+  }
+}

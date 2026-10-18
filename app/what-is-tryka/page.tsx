@@ -60,12 +60,13 @@ const articleJsonLd = {
 
 export default function WhatIsTrykaPage() {
   return (
-    <main className="format-page">
+    <>
+      <PublicHeader current="/what-is-tryka" />
+    <main id="main-content" className="format-page">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
       />
-      <PublicHeader current="/what-is-tryka" />
 
       <FormatHero
         title="What is TRYKA?"
@@ -181,5 +182,6 @@ export default function WhatIsTrykaPage() {
         secondary={{ href: "/hyrox-pacing-calculator?format=tryka800", label: "Or plan your first race" }}
       />
     </main>
+    </>
   );
 }

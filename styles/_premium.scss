@@ -1,0 +1,708 @@
+// Ocht Premium surfaces: the paywall at the leaks, the locked Táin, inline
+// upsells, the past-due banner and the return-from-Stripe dialog. Premium's
+// colour is the patch system's gold thread; it darkens in the light theme so
+// gold text keeps its contrast.
+
+:root {
+  --gold: #8a6a12;
+  --gold-fill: #e8b04a;
+}
+
+[data-theme="dark"] {
+  --gold: #e8b04a;
+  --gold-fill: #e8b04a;
+}
+
+// ── Paywall at the leaks ────────────────────────────────────────────
+.premium-paywall {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  margin: 28px 0;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--gold-fill);
+  background: var(--panel);
+}
+
+.premium-paywall__patch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 28px;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  text-align: center;
+
+  .premium-paywall__eyebrow {
+    align-self: flex-start;
+  }
+}
+
+.premium-paywall__gold {
+  animation: premium-stitch-in 0.9s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.premium-paywall__name {
+  color: var(--gold);
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.premium-paywall__patch-copy {
+  max-width: 22em;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.premium-paywall__eyebrow {
+  color: var(--muted);
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.premium-paywall__eyebrow--gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+
+  &::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    background: var(--gold-fill);
+  }
+}
+
+.premium-paywall__body {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  padding: 32px 36px;
+
+  h3 {
+    max-width: 12em;
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    font-size: clamp(2.25rem, 4vw, 3.25rem);
+    font-weight: 800;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+}
+
+.premium-paywall__features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    padding-left: 26px;
+    color: var(--ink);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 4px;
+      left: 2px;
+      width: 12px;
+      height: 7px;
+      border-bottom: 2.4px solid var(--gold);
+      border-left: 2.4px solid var(--gold);
+      transform: rotate(-45deg);
+    }
+  }
+}
+
+.premium-paywall__offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.premium-paywall__price {
+  display: grid;
+  gap: 4px;
+}
+
+.premium-paywall__trial {
+  color: var(--gold);
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.premium-paywall__amount {
+  color: var(--muted);
+  font-size: 0.9375rem;
+
+  strong {
+    color: var(--ink);
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    font-size: 2.5rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+}
+
+.premium-paywall__terms,
+.premium-paywall__secure {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.premium-paywall__secure a {
+  color: inherit;
+}
+
+.premium-paywall__actions {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+
+.premium-paywall__cta {
+  gap: 10px;
+}
+
+.premium-paywall__beta {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+// The "more leaks" row under the free top two.
+.leak-list__more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--gold-fill) 55%, transparent);
+  color: var(--ink);
+  text-decoration: none;
+
+  span:first-child {
+    display: grid;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  strong {
+    color: var(--ink);
+    font-size: 0.9375rem;
+  }
+
+  &:hover .leak-list__more-cta {
+    text-decoration: underline;
+  }
+}
+
+.leak-list__more-cta {
+  flex: none;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+// ── Unlock links and inline upsells ─────────────────────────────────
+.premium-unlock-link,
+.tain-locked__cta,
+.results-reveal__unlock,
+.past-due-banner__cta,
+.checkout-return__gold,
+.auth-dialog__trial {
+  border: 0;
+  background: var(--gold-fill);
+  color: #0b120f;
+  text-decoration: none;
+
+  &:hover:not(:disabled) {
+    background: var(--gold-fill);
+    color: #0b120f;
+    filter: brightness(1.06);
+  }
+}
+
+.premium-unlock-link {
+  justify-self: start;
+  margin-top: 12px;
+}
+
+.premium-steps {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  counter-reset: premium-step;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink);
+    font-size: 0.875rem;
+    counter-increment: premium-step;
+
+    &::before {
+      content: counter(premium-step);
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      background: var(--teal);
+      color: var(--badge-ink);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    span {
+      color: var(--muted);
+    }
+  }
+
+  .premium-steps__premium::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--gold);
+    color: var(--gold);
+  }
+}
+
+.premium-inline {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--gold-fill) 55%, transparent);
+  background: color-mix(in srgb, var(--gold-fill) 7%, transparent);
+
+  strong {
+    color: var(--ink);
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .premium-unlock-link {
+    margin-top: 0;
+  }
+}
+
+.premium-inline__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.premium-inline__dismiss {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font-weight: 600;
+
+  &:hover {
+    background: none;
+    color: var(--ink);
+  }
+}
+
+.records-view__premium {
+  margin-left: 8px;
+  color: var(--gold);
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+// On the active (lime) tab the gold label would vanish; use the tab's ink.
+.records-view__tab.is-active .records-view__premium {
+  color: var(--badge-ink);
+}
+
+.onboarding__done--skipped {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.settings-plan-card__features {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0 0 0 18px;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.settings-plan-card__error {
+  margin: 8px 0 0;
+  color: var(--red);
+  font-size: 0.875rem;
+}
+
+// ── Past-due banner ─────────────────────────────────────────────────
+.past-due-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  margin: 16px auto 0;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--gold-fill);
+  background: var(--panel);
+  max-width: 1120px;
+
+  > div {
+    flex: 1 1 320px;
+  }
+
+  strong {
+    color: var(--ink);
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+}
+
+// ── Locked Táin ─────────────────────────────────────────────────────
+.tain-locked {
+  position: relative;
+  overflow: hidden;
+  min-height: 560px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.tain-locked__map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: blur(3px);
+  opacity: 0.75;
+}
+
+.tain-locked__land {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.tain-locked__road {
+  fill: none;
+  stroke: var(--muted);
+  stroke-dasharray: 6 6;
+  stroke-width: 2.5;
+}
+
+.tain-locked__stop {
+  fill: var(--line);
+
+  &.is-earned {
+    fill: var(--lime);
+  }
+}
+
+.tain-locked::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    var(--panel) 0%,
+    color-mix(in srgb, var(--panel) 90%, transparent) 46%,
+    color-mix(in srgb, var(--panel) 20%, transparent) 100%
+  );
+}
+
+.tain-locked__panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 18px;
+  max-width: 520px;
+  padding: 44px;
+
+  h2 {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    font-size: clamp(2.25rem, 4.4vw, 3.5rem);
+    font-weight: 800;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+
+  > p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+}
+
+.tain-locked__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+
+  &::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    background: var(--gold-fill);
+  }
+}
+
+.tain-locked__chapters {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    box-shadow: inset 0 0 0 1.5px var(--line);
+    color: var(--muted);
+  }
+
+  li.is-earned {
+    background: var(--surface);
+    box-shadow: none;
+    color: var(--ink);
+
+    .tain-locked__numeral {
+      color: var(--lime);
+    }
+
+    .tain-locked__state {
+      color: var(--teal);
+    }
+  }
+}
+
+.tain-locked__numeral {
+  width: 30px;
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.tain-locked__title {
+  flex: 1;
+}
+
+.tain-locked__state {
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tain-locked__offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+}
+
+.tain-locked__cta {
+  gap: 10px;
+}
+
+.tain-locked__terms {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+// ── Return from Stripe ──────────────────────────────────────────────
+.checkout-return__card {
+  width: min(560px, 100%);
+}
+
+.checkout-return__card--success {
+  border-top-color: var(--gold-fill);
+}
+
+.checkout-return__body {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 40px 36px 36px;
+  text-align: center;
+
+  > :not(.ocht-orbit) {
+    animation: premium-rise 0.5s ease both;
+  }
+}
+
+.checkout-return__steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  list-style: none;
+  text-transform: uppercase;
+
+  .is-done {
+    color: var(--teal);
+  }
+}
+
+.checkout-return__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.checkout-return__help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+// The orbit at the Premium ending chases in gold.
+.ocht-orbit--gold {
+  .ocht-orbit__dot {
+    animation-name: orbit-chase-gold;
+  }
+
+  .ocht-orbit__pulse {
+    border-color: color-mix(in srgb, var(--gold-fill) 55%, transparent);
+  }
+}
+
+@keyframes orbit-chase-gold {
+  0%,
+  100% {
+    fill: var(--line);
+  }
+
+  12%,
+  35% {
+    fill: var(--gold-fill);
+  }
+}
+
+@keyframes premium-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes premium-stitch-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85) rotate(-6deg);
+  }
+}
+
+@media (max-width: 760px) {
+  .premium-paywall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .premium-paywall__patch {
+    flex-direction: row;
+    padding: 20px 18px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+
+    .premium-paywall__eyebrow,
+    .premium-paywall__name {
+      display: none;
+    }
+
+    .premium-paywall__gold {
+      width: 96px;
+      height: 96px;
+    }
+  }
+
+  .premium-paywall__body {
+    padding: 22px 18px;
+  }
+
+  .premium-paywall__actions {
+    justify-items: stretch;
+    width: 100%;
+  }
+
+  .premium-paywall__cta {
+    width: 100%;
+  }
+
+  .tain-locked__panel {
+    padding: 28px 18px;
+  }
+
+  .tain-locked::after {
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .premium-paywall__gold,
+  .checkout-return__body > * {
+    animation: none !important;
+  }
+
+  .ocht-orbit--gold .ocht-orbit__dot {
+    fill: var(--gold-fill);
+  }
+}

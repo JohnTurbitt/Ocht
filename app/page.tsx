@@ -16,19 +16,21 @@ const softwareApplicationJsonLd = {
 
 export default function LandingPage() {
   return (
-    <main className="landing-page">
+    <>
+      <PublicHeader />
+    <main id="main-content" className="landing-page">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(softwareApplicationJsonLd),
         }}
       />
-      <PublicHeader />
 
       <LandingHero />
       <LandingHowItWorks />
       <LandingFeatureHighlight />
       <LandingFooterCta />
     </main>
+    </>
   );
 }

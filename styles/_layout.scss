@@ -189,33 +189,6 @@
   aspect-ratio: 1;
 }
 
-.hero__octo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  animation: loader-spin 26s linear infinite;
-}
-
-.hero__octo-line {
-  fill: none;
-  stroke: var(--motif-line);
-  stroke-width: 1.5;
-}
-
-.hero__octo-dots circle {
-  fill: var(--motif-dot);
-  opacity: 0.7;
-}
-
-.hero__shield {
-  position: relative;
-  z-index: 1;
-  width: clamp(72px, 18vw, 104px);
-  height: auto;
-  filter: drop-shadow(0 6px 22px color-mix(in srgb, var(--lime) 35%, transparent));
-}
-
 .hero .hero__identity {
   max-width: none;
   margin: 0;
@@ -243,291 +216,6 @@
   .hero__actions .btn {
     flex: 1 1 auto;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero__octo {
-    animation: none;
-  }
-}
-
-.site-header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  min-height: 64px;
-  // Same left/right edge as .workspace (max 1120px, centred, same gutter), so
-  // the logo lines up with the tab bar and the content below it.
-  padding: 8px max(clamp(18px, 5vw, 72px), calc((100% - 1120px) / 2 + clamp(18px, 5vw, 72px)));
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 8px 22px rgba(22, 28, 18, 0.06);
-}
-
-.site-header__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  flex: 0 0 auto;
-  text-decoration: none;
-}
-
-.site-header__shield {
-  display: block;
-  flex: 0 0 auto;
-}
-
-.site-header__wordmark {
-  color: var(--ink);
-  font-family: var(--font-display), var(--font-body), sans-serif;
-  font-size: 1.5rem;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-.site-header__wordmark em {
-  color: var(--teal);
-  font-style: normal;
-}
-
-.site-header__nav {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-}
-
-.site-header__actions {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.events-menu {
-  position: relative;
-}
-
-.events-menu__trigger {
-  display: inline-flex;
-  width: auto;
-  min-height: 42px;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  border-color: transparent;
-  border-radius: 0;
-  padding: 0 12px;
-  background: transparent;
-  color: var(--ink);
-}
-
-.events-menu__trigger:hover,
-.events-menu__trigger[aria-expanded="true"] {
-  border-color: var(--line);
-  background: var(--field);
-}
-
-.site-header__nav-link {
-  width: auto;
-  min-height: 0;
-  margin: 0;
-  padding: 0 12px;
-  border: none;
-  background: transparent;
-  color: var(--ink);
-  opacity: 0.75;
-  font-size: 0.85rem;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  height: 42px;
-  border-bottom: 2px solid transparent;
-  box-sizing: border-box;
-  transition: opacity 0.15s ease, border-color 0.15s ease;
-}
-
-.site-header__nav-link:hover,
-.site-header__nav-link:focus-visible {
-  opacity: 1;
-  border-bottom-color: var(--lime);
-}
-
-.events-menu__trigger span {
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg) translateY(-2px);
-}
-
-.events-menu__panel {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 0;
-  z-index: 110;
-  display: grid;
-  width: min(430px, calc(100vw - 32px));
-  gap: 12px;
-  border: 1px solid var(--line);
-  border-radius: 0;
-  padding: 14px;
-  background: var(--panel);
-  box-shadow: 0 16px 42px rgba(22, 28, 18, 0.16);
-}
-
-.events-menu__header strong {
-  display: block;
-  margin-top: 2px;
-  font-size: 1.2rem;
-}
-
-.events-menu__list {
-  display: grid;
-  gap: 8px;
-}
-
-.events-menu__list a {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px;
-  background: var(--field);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.events-menu__list a:hover {
-  border-color: var(--action-bg);
-}
-
-.events-menu__badge {
-  display: inline-grid;
-  min-width: 58px;
-  min-height: 28px;
-  place-items: center;
-  border-radius: 4px;
-  padding: 0 8px;
-  background: var(--action-bg);
-  color: var(--action-text);
-  font-size: 0.78rem;
-  font-weight: 900;
-}
-
-.events-menu__badge--tryka {
-  /* --action-bg (not --lime) so this dark-text-on-bright-fill badge stays
-     legible in light mode too — --lime is now teal in light theme. */
-  background: var(--action-bg);
-  color: #0a1711;
-}
-
-.events-menu__list strong,
-.events-menu__list p,
-.events-menu__list small,
-.events-menu__source {
-  margin: 0;
-}
-
-.events-menu__list p,
-.events-menu__list small,
-.events-menu__source {
-  color: var(--muted);
-  line-height: 1.35;
-}
-
-.events-menu__list small,
-.events-menu__source {
-  font-size: 0.78rem;
-}
-
-.settings-menu {
-  position: relative;
-  z-index: 80;
-  flex: 0 0 auto;
-}
-
-.settings-menu__trigger {
-  display: inline-grid;
-  width: 42px;
-  min-height: 40px;
-  place-items: center;
-  margin: 0;
-  border-color: var(--line);
-  padding: 0;
-  background: var(--field);
-  color: var(--ink);
-}
-
-.settings-menu__trigger svg {
-  width: 21px;
-  height: 21px;
-}
-
-.settings-menu__trigger:hover {
-  border-color: var(--action-bg);
-  background: var(--action-bg);
-  color: var(--action-text);
-}
-
-.settings-menu__panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 90;
-  display: grid;
-  min-width: 240px;
-  gap: 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px;
-  background: var(--panel);
-  box-shadow: var(--shadow);
-}
-
-.settings-menu fieldset {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  border: 0;
-  padding: 0;
-}
-
-.settings-menu legend {
-  color: var(--muted);
-  font-size: 0.76rem;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.settings-menu__switch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.settings-menu__switch button {
-  width: 100%;
-  min-height: 36px;
-  margin: 0;
-  border-color: var(--line);
-  padding: 0 10px;
-  background: var(--field);
-  color: var(--ink);
-}
-
-.settings-menu__switch button:hover,
-.settings-menu__switch button.is-active {
-  border-color: var(--action-bg);
-  background: var(--action-bg);
-  color: var(--action-text);
 }
 
 .intro h1 {
@@ -694,44 +382,6 @@
   padding: 0 16px;
 }
 
-.demo-modal__actions .button-secondary {
-  border-color: var(--line);
-  background: var(--field);
-  color: var(--ink);
-}
-
-.intro-trust {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 18px 0 10px;
-}
-
-.intro-trust span,
-.intro-trust a {
-  display: inline-flex;
-  min-height: 34px;
-  align-items: center;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 0 12px;
-  background: var(--field);
-  color: var(--ink);
-  font-size: 0.82rem;
-  font-weight: 900;
-  text-decoration: none;
-}
-
-.intro-trust a {
-  border-color: var(--teal);
-  color: var(--teal);
-}
-
-.intro-trust a:hover {
-  background: var(--action-bg);
-  color: var(--action-text);
-}
-
 .intro > *,
 .workspace > *,
 .split-form,
@@ -739,17 +389,6 @@
   min-width: 0;
 }
 
-.quick-stats {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--ink);
-  border-radius: 8px;
-  background: var(--panel);
-  box-shadow: var(--shadow);
-}
-
-.quick-stats div,
 .metric-row div {
   display: flex;
   min-height: 82px;
@@ -760,16 +399,10 @@
   background: var(--surface);
 }
 
-.quick-stats span,
 .metric-row span,
 .metric-row small {
   color: var(--muted);
   font-size: 0.86rem;
-}
-
-.quick-stats strong {
-  font-size: 2.1rem;
-  overflow-wrap: anywhere;
 }
 
 .onboarding {
@@ -1436,24 +1069,40 @@
 }
 
 .dev-mode-badge {
-  // In normal flow at the start of the header actions. It used to be
-  // `position: fixed`, but the header's backdrop-filter makes the header
-  // its containing block, so it pinned to the header's corner and sat on
-  // top of the account button. nowrap + flex-shrink keep it from forcing
-  // the header onto two lines (which would break the jump nav's sticky
-  // `top: 72px`).
-  flex: 0 0 auto;
-  white-space: nowrap;
+  // A reminder that this is the dev build, pinned to the far left of the
+  // screen. It sits outside the header: the header's backdrop-filter would
+  // make it the containing block and trap a fixed child inside the bar.
+  position: fixed;
+  top: 16px;
+  left: 12px;
+  z-index: 101;
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
   border: 1px solid #7a5a00;
+  border-radius: 999px;
+  padding: 3px 10px;
   background: #ffb020;
   color: #1a1300;
   font-family: var(--font-mono), monospace;
-  font-size: 0.62rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
+  white-space: nowrap;
   pointer-events: none;
+}
+
+// Where the left gutter is too narrow for the pill, an amber line along the
+// top edge of the screen carries the same reminder without covering the logo.
+@media (max-width: 1199px) {
+  .dev-mode-badge {
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 3px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    color: transparent;
+  }
 }

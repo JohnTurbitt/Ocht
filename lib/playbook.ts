@@ -2,8 +2,8 @@ import { formatTime, type Analysis, type Leak } from "./analysis";
 import { getRaceFormatOption, runPaceSecPerKm } from "./raceFormats";
 
 // Premium "coach's playbook": structured, chartable insights derived from an
-// Analysis. Everything here is pure so it can be unit-tested and reused by
-// exports without touching the report UI.
+// Analysis. Everything here is pure so it can be unit-tested apart from the
+// report UI.
 
 // ---------------------------------------------------------------------------
 // Pace decay: how run pace drifts across the race, against the level benchmark.

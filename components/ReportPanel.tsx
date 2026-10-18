@@ -1,11 +1,11 @@
 ﻿import dynamic from "next/dynamic";
+import type { ResolvedPatch } from "@/lib/avatarPatch";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Analysis, formatTime, type Leak } from "@/lib/analysis";
 import { trackEvent } from "@/lib/analytics";
 import { SavedReport } from "@/lib/reportStorage";
 import { buildPRMap } from "@/lib/prUtils";
-import { PREMIUM_SELF_SERVE_ENABLED } from "@/lib/featureFlags";
 import { buildPlaybook, buildSplitPlan } from "@/lib/playbook";
 import {
   TrainingContext,
@@ -23,8 +23,7 @@ import { FitnessInsights } from "./FitnessInsights";
 import { RaceBlueprint } from "./RaceBlueprint";
 import { CalculationExplainer } from "./CalculationExplainer";
 import { Hint } from "./Hint";
-import { OctagonSpinner } from "./OctagonSpinner";
-import { PremiumBadge } from "./PremiumBadge";
+import { PremiumPaywall } from "./PremiumPaywall";
 import {
   NextRacePlan,
   PaceDecayCurve,
@@ -61,6 +60,7 @@ const JUMP_SECTIONS = [
   { id: "report-target-path", label: "Target" },
   { id: "report-readiness", label: "Readiness" },
   { id: "report-leaks", label: "Leaks" },
+  { id: "report-plan", label: "Plan" },
   { id: "report-training", label: "Training" },
 ];
 
@@ -68,15 +68,16 @@ type ReportPanelProps = {
   analysis: Analysis;
   distanceUnit: DistanceUnit;
   athleteName: string;
-  avatarColor: string;
-  avatarIcon: string;
+  avatar: ResolvedPatch;
   hasGeneratedReport: boolean;
   fullReportUnlocked: boolean;
-  canStartCheckout: boolean;
+  /** Signed-out visitors join first, then continue to checkout. */
+  signedIn: boolean;
   billingLoading: boolean;
   showHints: boolean;
   savedReports: SavedReport[];
   onStartCheckout: () => void;
+  onJoinThenUnlock: () => void;
   trainingContext: TrainingContext;
   /** Every patch the athlete has, for the panel poster. */
   patchCollection: PatchCollection;
@@ -139,15 +140,15 @@ export function ReportPanel({
   analysis,
   distanceUnit,
   athleteName,
-  avatarColor,
-  avatarIcon,
+  avatar,
   hasGeneratedReport,
   fullReportUnlocked,
-  canStartCheckout,
+  signedIn,
   billingLoading,
   showHints,
   savedReports,
   onStartCheckout,
+  onJoinThenUnlock,
   trainingContext,
   patchCollection,
   currentPatch,
@@ -175,6 +176,7 @@ export function ReportPanel({
   const visibleLeaks = fullReportUnlocked
     ? analysis.topLeaks
     : analysis.topLeaks.slice(0, 2);
+  const hiddenLeakCount = analysis.topLeaks.length - visibleLeaks.length;
   const primaryLeak = analysis.topLeaks[0];
   const leakGainTotal = analysis.topLeaks.reduce((total, leak) => total + leak.recoverableSeconds, 0);
   const prMap = useMemo(
@@ -346,7 +348,7 @@ export function ReportPanel({
       return;
     }
 
-    // Centre the active chip within the nav's own horizontal scroll only â€”
+    // Centre the active chip within the nav's own horizontal scroll only —
     // never call scrollIntoView, which would also scroll the page vertically.
     const navRect = nav.getBoundingClientRect();
     const buttonRect = activeButton.getBoundingClientRect();
@@ -368,7 +370,7 @@ export function ReportPanel({
     (id === "pbs" && posterPbs.length === 0) ||
     (id === "patch" && !currentPatch) ||
     (id === "panel" && patchCollection.patches.length === 0) ||
-    (id === "chapter" && !sealedChapter);
+    (id === "chapter" && (!sealedChapter || !fullReportUnlocked));
   // Fall back to the finish poster if the chosen headline has no data.
   const activeHeadline = headlineUnavailable(posterHeadline) ? "finish" : posterHeadline;
   const collectionHeadline: CollectionHeadline | null =
@@ -740,8 +742,64 @@ export function ReportPanel({
           {visibleLeaks.length === 0 ? (
             <p className="leak-list__empty">No clear leaks in this race. Every split held close to its target.</p>
           ) : null}
+          {hiddenLeakCount > 0 ? (
+            <a className="leak-list__more" href="#report-plan" onClick={(event) => {
+              event.preventDefault();
+              scrollToReportSection("report-plan");
+            }}>
+              <span>
+                <strong>
+                  {hiddenLeakCount === 1 ? "1 more leak is" : `${hiddenLeakCount} more leaks are`} ranked in the full report
+                </strong>
+                Each with the session that wins the time back
+              </span>
+              <span className="leak-list__more-cta">See them</span>
+            </a>
+          ) : null}
         </div>
       </div>
+
+      {fullReportUnlocked ? (
+        <div id="report-plan" className="report-scroll-anchor">
+          <ReportSection title="Next-race plan" defaultOpen>
+            <NextRacePlan analysis={analysis} plan={splitPlan} />
+          </ReportSection>
+
+          <ReportSection title="Target simulator" defaultOpen>
+            <TargetSimulator key={analysis.finishSeconds} stations={stationSliders} />
+          </ReportSection>
+
+          <ReportSection title="Pace decay" defaultOpen>
+            <PaceDecayCurve analysis={analysis} />
+          </ReportSection>
+
+          <ReportSection title="Station hangover" defaultOpen>
+            <StationHangover analysis={analysis} />
+          </ReportSection>
+
+          <ReportSection title="Station index" defaultOpen>
+            <StationIndex analysis={analysis} />
+          </ReportSection>
+
+          <ReportSection title="Four-week playbook" defaultOpen>
+            <Playbook weeks={playbookWeeks} />
+          </ReportSection>
+
+          <ReportSection title="Calculation breakdown">
+            <CalculationExplainer analysis={analysis} distanceUnit={distanceUnit} />
+          </ReportSection>
+        </div>
+      ) : (
+        <PremiumPaywall
+          id="report-plan"
+          signedIn={signedIn}
+          athleteName={athleteName}
+          raceCount={patchCollection.patches.length}
+          billingLoading={billingLoading}
+          onStartTrial={onStartCheckout}
+          onJoinThenUnlock={onJoinThenUnlock}
+        />
+      )}
 
       <div id="report-training" className="report-scroll-anchor">
         <ReportSection title="Training diagnosis" defaultOpen>
@@ -804,88 +862,9 @@ export function ReportPanel({
 
         <RaceBlueprint analysis={analysis} fullReportUnlocked={fullReportUnlocked} />
 
-      {!fullReportUnlocked ? (
-        <div className="paywall">
-          <div>
-            <p className="eyebrow">Full report</p>
-            <h3>
-              Unlock Ocht premium <PremiumBadge />
-            </h3>
-            <p>
-              Ocht premium turns this report into a plan: where your pace
-              fades, how every station compares with the benchmark, the splits
-              to race next time and four weeks of sessions to get there.
-            </p>
-            <ul className="paywall__features">
-              <li>Next-race split plan you can race in the Live tracker</li>
-              <li>Pace decay curve and station index against your level</li>
-              <li>Four-week playbook, target simulator and calculation breakdown</li>
-            </ul>
-          </div>
-          {PREMIUM_SELF_SERVE_ENABLED ? (
-            <button
-              className="btn btn--primary btn--cut"
-              type="button"
-              onClick={onStartCheckout}
-              disabled={!canStartCheckout || billingLoading}
-              data-analytics-source="paywall"
-            >
-              {billingLoading ? (
-                <span className="button-loading">
-                  <OctagonSpinner size={18} />
-                  Opening checkout...
-                </span>
-              ) : canStartCheckout ? (
-                "Unlock full report"
-              ) : (
-                "Sign in to unlock"
-              )}
-            </button>
-          ) : (
-            <p className="paywall__beta-note">
-              <PremiumBadge label="Beta testers only" /> Beta testers only —
-              email{" "}
-              <a href="mailto:support@ocht.app">support@ocht.app</a> for early
-              access.
-            </p>
-          )}
-        </div>
-      ) : (
-        <>
-          <p className="helper-text" aria-live="polite">
-            {exportMessage ||
-              "Export includes the full leak list, training plan, target and station ranking."}
-          </p>
-
-          <ReportSection title="Target simulator" defaultOpen>
-            <TargetSimulator key={analysis.finishSeconds} stations={stationSliders} />
-          </ReportSection>
-
-          <ReportSection title="Pace decay" defaultOpen>
-            <PaceDecayCurve analysis={analysis} />
-          </ReportSection>
-
-          <ReportSection title="Station hangover" defaultOpen>
-            <StationHangover analysis={analysis} />
-          </ReportSection>
-
-          <ReportSection title="Station index" defaultOpen>
-            <StationIndex analysis={analysis} />
-          </ReportSection>
-
-          <ReportSection title="Next-race plan" defaultOpen>
-            <NextRacePlan analysis={analysis} plan={splitPlan} />
-          </ReportSection>
-
-          <ReportSection title="Four-week playbook" defaultOpen>
-            <Playbook weeks={playbookWeeks} />
-          </ReportSection>
-
-          <ReportSection title="Calculation breakdown">
-            <CalculationExplainer analysis={analysis} distanceUnit={distanceUnit} />
-          </ReportSection>
-        </>
-      )}
+      {exportMessage ? (
+        <p className="helper-text" aria-live="polite">{exportMessage}</p>
+      ) : null}
       </div>
       {shareModalOpen ? createPortal(
         <div
@@ -939,8 +918,7 @@ export function ReportPanel({
                         chapterRace={chapterRace}
                         tainEarnedCount={tainEarnedCount}
                         athleteName={athleteName}
-                        avatarColor={avatarColor}
-                        avatarIcon={avatarIcon}
+                        avatar={avatar}
                         showAthlete={posterShow.athlete}
                       />
                     ) : (
@@ -950,8 +928,7 @@ export function ReportPanel({
                         size={posterSize}
                         generatedDate={generatedDate}
                         athleteName={athleteName}
-                        avatarColor={avatarColor}
-                        avatarIcon={avatarIcon}
+                        avatar={avatar}
                         photoUrl={posterPhoto?.url}
                         showAthlete={posterShow.athlete}
                         showWave={posterShow.wave}
@@ -983,7 +960,13 @@ export function ReportPanel({
                           aria-checked={activeHeadline === option.id}
                           className="poster-studio__option"
                           disabled={unavailable}
-                          title={unavailable ? UNAVAILABLE_REASONS[option.id] : undefined}
+                          title={
+                            unavailable
+                              ? option.id === "chapter" && sealedChapter && !fullReportUnlocked
+                                ? "The Táin is part of Premium"
+                                : UNAVAILABLE_REASONS[option.id]
+                              : undefined
+                          }
                           onClick={() => setPosterHeadline(option.id)}
                         >
                           {option.label}
@@ -1149,8 +1132,8 @@ export function ReportPanel({
         </div>,
         document.body,
       ) : null}
-      {fullReportUnlocked ? (
-        <div className="share-capture" aria-hidden="true">
+      {/* Sharing is free: the hidden poster the share buttons export always renders. */}
+      <div className="share-capture" aria-hidden="true">
           {collectionHeadline ? (
             <CollectionPoster
               headline={collectionHeadline}
@@ -1162,8 +1145,7 @@ export function ReportPanel({
               chapterRace={chapterRace}
               tainEarnedCount={tainEarnedCount}
               athleteName={athleteName}
-              avatarColor={avatarColor}
-              avatarIcon={avatarIcon}
+              avatar={avatar}
               showAthlete={posterShow.athlete}
               captureRef={posterRef}
             />
@@ -1174,8 +1156,7 @@ export function ReportPanel({
               size={posterSize}
               generatedDate={generatedDate}
               athleteName={athleteName}
-              avatarColor={avatarColor}
-              avatarIcon={avatarIcon}
+              avatar={avatar}
               photoUrl={posterPhoto?.url}
               showAthlete={posterShow.athlete}
               showWave={posterShow.wave}
@@ -1185,7 +1166,6 @@ export function ReportPanel({
             />
           )}
         </div>
-      ) : null}
     </aside>
   );
 }

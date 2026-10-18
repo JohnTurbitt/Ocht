@@ -17,17 +17,21 @@ export function LandingFooterCta({
 }: LandingFooterCtaProps) {
   return (
     <section className="landing-footer-cta">
-      <h2>{heading}</h2>
-      <p>{body}</p>
-      <div className="landing-footer-cta__actions">
-        <Link className="btn btn--primary btn--lg" href={primary.href}>
-          {primary.label}
-        </Link>
-        {secondary ? (
-          <Link className="landing-footer-cta__secondary" href={secondary.href}>
-            {secondary.label}
-          </Link>
-        ) : null}
+      <div className="landing-wrap landing-footer-cta__inner">
+        <h2>{heading}</h2>
+        <div className="landing-footer-cta__aside">
+          <div className="landing-footer-cta__actions">
+            <Link className="btn btn--primary btn--cut btn--lg" href={primary.href}>
+              {primary.label}
+            </Link>
+            {secondary ? (
+              <Link className="landing-footer-cta__secondary" href={secondary.href}>
+                {secondary.label}
+              </Link>
+            ) : null}
+          </div>
+          <p>{body}</p>
+        </div>
       </div>
     </section>
   );

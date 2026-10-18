@@ -3,6 +3,7 @@ import { sendEmailVerificationEmail } from "./email";
 import { logServerError } from "./logging";
 import { prisma } from "./prisma";
 import { createSessionToken, hashSessionToken } from "./session";
+import { getAppUrl } from "@/lib/appUrl";
 
 const verificationTokenMaxAgeMs = 24 * 60 * 60 * 1000;
 
@@ -18,7 +19,7 @@ export async function sendVerificationEmailForUser({
   const token = createSessionToken();
   const verificationUrl = new URL(
     `/verify-email?token=${encodeURIComponent(token)}`,
-    process.env.NEXT_PUBLIC_APP_URL ?? request.nextUrl.origin,
+    getAppUrl(request),
   );
 
   await prisma.emailVerificationToken.create({

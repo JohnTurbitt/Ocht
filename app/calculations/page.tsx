@@ -73,8 +73,7 @@ export default function CalculationsPage() {
       </p>
 
       <p className="legal-page__note">
-        Calculation model version: beta-2026-10. This page should be updated
-        when benchmark tables or scoring weights change.
+        Calculation model version: beta-2026-10.
       </p>
     </main>
   );

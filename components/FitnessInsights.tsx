@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PremiumBadge } from "./PremiumBadge";
+import { formatTime } from "@/lib/analysis";
 
 interface StravaInsightsProfile {
   lthrBpm: number | null;
@@ -29,12 +30,6 @@ interface PaceZones {
   z3: PaceZone;
   z4: PaceZone;
   z5: PaceZone;
-}
-
-function fmtPace(s: number): string {
-  const m = Math.floor(s / 60);
-  const sec = Math.round(s % 60);
-  return `${m}:${sec.toString().padStart(2, "0")}`;
 }
 
 function relativeTime(iso: string): string {
@@ -121,7 +116,7 @@ function PaceZonesBars({ zones }: { zones: PaceZones }) {
       <p className="fitness-insights__zones-title">Pace zones</p>
       {ZONE_META.map((z, i) => {
         const zone = zones[z.key];
-        const range = `${fmtPace(zone.minPaceSec)}-${fmtPace(zone.maxPaceSec)} /km`;
+        const range = `${formatTime(zone.minPaceSec)}-${formatTime(zone.maxPaceSec)} /km`;
         return (
           <div key={z.key} className="fitness-insights__zone-row">
             <span className="fitness-insights__zone-label">{z.key.toUpperCase()}</span>
@@ -174,8 +169,12 @@ export function FitnessInsights({ fullReportUnlocked }: Props) {
     return (
       <div className="fitness-insights fitness-insights--connect">
         <p className="eyebrow">Fitness insights</p>
-        <h3>Connect Strava to unlock <PremiumBadge /></h3>
+        <h3>Fitness insights <PremiumBadge /></h3>
         <p>Lactate threshold, training load, aerobic efficiency and pace zones, calculated from your Strava history.</p>
+        <ol className="premium-steps">
+          <li>Connect Strava <span>(free)</span></li>
+          <li className="premium-steps__premium">See your insights with Premium</li>
+        </ol>
         <a href="/api/strava/connect" className="strava-connect-btn">
           <img src="/brand/strava/btn_strava_connect_with_orange.svg" alt="Connect with Strava" />
         </a>
@@ -187,8 +186,11 @@ export function FitnessInsights({ fullReportUnlocked }: Props) {
     return (
       <div className="fitness-insights fitness-insights--locked">
         <p className="eyebrow">Fitness insights</p>
-        <h3>Unlock to see your fitness data <PremiumBadge /></h3>
-        <p>Your Strava profile is synced. Upgrade to premium to see lactate threshold, training load and pace zones.</p>
+        <h3>Your fitness data is ready <PremiumBadge /></h3>
+        <p>Your Strava profile is synced. Premium shows your lactate threshold, training load and pace zones.</p>
+        <a className="btn btn--sm btn--cut premium-unlock-link" href="#report-plan">
+          Unlock with Premium
+        </a>
       </div>
     );
   }
@@ -207,8 +209,8 @@ export function FitnessInsights({ fullReportUnlocked }: Props) {
   const parsedZones = isPaceZones(paceZonesJson) ? paceZonesJson : null;
 
   const effortParts: string[] = [];
-  if (bestEffort5kSeconds !== null) effortParts.push(`5k ${fmtPace(bestEffort5kSeconds)}`);
-  if (bestEffort10kSeconds !== null) effortParts.push(`10k ${fmtPace(bestEffort10kSeconds)}`);
+  if (bestEffort5kSeconds !== null) effortParts.push(`5k ${formatTime(bestEffort5kSeconds)}`);
+  if (bestEffort10kSeconds !== null) effortParts.push(`10k ${formatTime(bestEffort10kSeconds)}`);
 
   const hyroxRunSecs = bestEffort5kSeconds !== null ? predictHyroxRunSecs(bestEffort5kSeconds) : null;
 
@@ -270,7 +272,7 @@ export function FitnessInsights({ fullReportUnlocked }: Props) {
           <MetricRow
             id="hyrox"
             label="Hyrox run target"
-            value={`${fmtPace(hyroxRunSecs)} · ${fmtPace(hyroxRunSecs / 8)}/km`}
+            value={`${formatTime(hyroxRunSecs)} · ${formatTime(hyroxRunSecs / 8)}/km`}
             hint="Total running time across 8 x 1km runs, estimated from your 5k fitness with a 12% adjustment for running after station work. Use this as a pacing target for your runs, not a full race time prediction. Station performance and transitions are separate."
             openHint={openHint}
             onToggle={handleToggle}

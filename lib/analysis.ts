@@ -276,6 +276,13 @@ export function formatTime(totalSeconds: number) {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
+/** "+1:23", "−0:45" or "0:00": a time gained or lost. */
+export function formatSignedTime(seconds: number) {
+  const rounded = Math.round(seconds);
+  if (rounded === 0) return "0:00";
+  return `${rounded > 0 ? "+" : "−"}${formatTime(Math.abs(rounded))}`;
+}
+
 export function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }

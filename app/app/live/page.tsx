@@ -21,6 +21,7 @@ import { SavedReport, loadSavedReports } from "@/lib/reportStorage";
 import { emptyTrainingContext } from "@/lib/trainingContext";
 import { Toast, ToastMessage } from "@/components/Toast";
 import { useReportGeneration } from "@/lib/hooks/useReportGeneration";
+import { hasPremium } from "@/lib/premium";
 
 type Stage = "setup" | "tracking";
 
@@ -43,7 +44,7 @@ export default function LiveSessionPage() {
     null,
   );
 
-  const fullReportUnlocked = user?.subscription === "ACTIVE";
+  const fullReportUnlocked = hasPremium(user);
 
   const {
     generatingReport,
@@ -93,10 +94,7 @@ export default function LiveSessionPage() {
   }, []);
 
   // On load, offer to resume an interrupted session rather than silently
-  // discarding it — the same check the old embedded startLiveSession() did,
-  // relocated to this page's mount instead of a button click. The decision
-  // itself is deferred to the LiveConfirmModal below rather than decided
-  // synchronously here.
+  // discarding it. The choice is made in the LiveConfirmModal below.
   useEffect(() => {
     const existingDraft = loadDraft();
 

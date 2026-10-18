@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { hasPremium } from "@/lib/premium";
 
 export function PremiumTierGate() {
   useEffect(() => {
@@ -12,7 +13,7 @@ export function PremiumTierGate() {
         if (cancelled) return;
 
         document.documentElement.dataset.tier =
-          data.user?.subscription === "ACTIVE" ? "premium" : "free";
+          hasPremium(data.user) ? "premium" : "free";
       })
       .catch(() => {});
 

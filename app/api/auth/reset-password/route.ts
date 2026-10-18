@@ -5,6 +5,7 @@ import { logServerError } from "@/lib/logging";
 import { prisma } from "@/lib/prisma";
 import { guardBrowserMutation } from "@/lib/security";
 import { hashSessionToken } from "@/lib/session";
+import { MIN_PASSWORD_LENGTH } from "@/lib/authForm";
 
 export async function POST(request: NextRequest) {
   const guardResponse = await guardBrowserMutation(request, {
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (password.length < 8) {
+  if (password.length < MIN_PASSWORD_LENGTH) {
     return NextResponse.json(
       { errors: ["Password must be at least 8 characters."] },
       { status: 400 },

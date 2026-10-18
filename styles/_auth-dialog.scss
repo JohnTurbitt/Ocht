@@ -1,0 +1,615 @@
+// Log in / join (components/AuthDialog.tsx). A centred dialog on desktop and
+// a full-height sheet on phones. Joining shows the first patch beside the form.
+
+.auth-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+// Undo the global form-button defaults (_base.scss: full width, 54px tall,
+// 28px top margin). :where() keeps this at element specificity so the dialog's
+// own rules and the .btn classes still win.
+:where(.auth-dialog) button {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+}
+
+.auth-dialog__scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--overlay);
+  backdrop-filter: blur(3px);
+  animation: auth-dialog-fade 0.2s ease both;
+}
+
+.auth-dialog__card {
+  position: relative;
+  display: grid;
+  width: min(460px, 100%);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--lime);
+  background: var(--panel);
+  box-shadow: var(--shadow-md);
+  animation: auth-dialog-pop 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.auth-dialog__card--signup {
+  width: min(840px, 100%);
+  grid-template-columns: 320px minmax(0, 1fr);
+}
+
+.auth-dialog__grip {
+  display: none;
+}
+
+.auth-dialog__body {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: 16px 32px 28px;
+}
+
+.auth-dialog__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.auth-dialog__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-dialog__eyebrow {
+  color: var(--muted);
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.auth-dialog__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--ink);
+  }
+}
+
+.auth-dialog__title,
+.auth-dialog__done-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: 2.75rem;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.auth-dialog__tabs {
+  display: flex;
+
+  button {
+    flex: 1;
+    min-height: 44px;
+    border: 0;
+    border-bottom: 2px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  button[aria-pressed="true"] {
+    border-bottom-color: var(--lime);
+    color: var(--ink);
+  }
+}
+
+// The patch beside the join form; on phones a compact row replaces it.
+.auth-dialog__patch-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 32px 28px;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  text-align: center;
+
+  .auth-dialog__eyebrow {
+    align-self: flex-start;
+  }
+}
+
+.auth-dialog__patch-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--lime);
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.auth-dialog__patch-copy {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+
+  strong {
+    color: var(--ink);
+    font-size: 0.875rem;
+  }
+}
+
+.auth-dialog__patch-row {
+  display: none;
+}
+
+.auth-dialog__alert {
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.45;
+
+  a {
+    color: var(--ink);
+    font-weight: 600;
+  }
+}
+
+.auth-dialog__form {
+  display: grid;
+  gap: 16px;
+}
+
+.auth-dialog__field {
+  display: grid;
+  gap: 8px;
+
+  label {
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+}
+
+.auth-dialog__label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+
+  a {
+    color: var(--teal);
+    font-size: 0.8125rem;
+  }
+}
+
+.auth-dialog__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 1rem var(--font-body), sans-serif;
+
+  &:focus {
+    border-color: var(--lime);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lime) 30%, transparent);
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--red);
+  }
+}
+
+.auth-dialog__password {
+  position: relative;
+
+  .auth-dialog__input {
+    padding-right: 50px;
+  }
+}
+
+.auth-dialog__eye {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--ink);
+  }
+}
+
+.auth-dialog__error {
+  color: var(--red);
+  font-size: 0.8125rem;
+}
+
+.auth-dialog__rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+
+  &.is-met {
+    color: var(--teal);
+  }
+}
+
+.auth-dialog__submit {
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.auth-dialog__terms,
+.auth-dialog__switch {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+
+  a {
+    color: var(--teal);
+  }
+}
+
+.auth-dialog__switch {
+  text-align: center;
+
+  button {
+    padding: 8px 4px;
+    border: 0;
+    background: none;
+    color: var(--teal);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+// Success: the orbit, then a line, then the dialog closes itself.
+.auth-dialog__card--done {
+  width: min(480px, 100%);
+}
+
+.auth-dialog__done {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 44px 32px 40px;
+  text-align: center;
+
+  > :not(.ocht-orbit) {
+    animation: auth-dialog-rise 0.5s ease both;
+  }
+
+  > :nth-child(2) {
+    animation-delay: 0.5s;
+  }
+
+  > :nth-child(3) {
+    animation-delay: 0.7s;
+  }
+}
+
+.auth-dialog__done-title {
+  font-size: 2.5rem;
+}
+
+.auth-dialog__done-copy {
+  margin: 0;
+  color: var(--muted);
+}
+
+.auth-dialog__first-patch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.auth-dialog__link {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-dialog__eyebrow--ok {
+  color: var(--teal);
+}
+
+.auth-dialog__eyebrow--gold {
+  color: var(--gold);
+}
+
+// After joining: free reports or a Premium trial, side by side, neither pushed.
+.auth-dialog__card--choice {
+  width: min(900px, 100%);
+}
+
+.auth-dialog__choice {
+  display: grid;
+  gap: 22px;
+  padding: 28px 32px 26px;
+}
+
+.auth-dialog__choice-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+
+  > div {
+    display: grid;
+    flex: 1;
+    gap: 6px;
+  }
+
+  .auth-dialog__done-title {
+    font-size: 2.25rem;
+  }
+}
+
+.auth-dialog__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.auth-dialog__option {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 22px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+
+  h3 {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    font-size: 1.875rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  ul {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 4px;
+    padding: 0 0 0 18px;
+    color: var(--ink);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  .btn {
+    gap: 10px;
+    margin-top: auto;
+  }
+}
+
+.auth-dialog__option--free {
+  border-top: 3px solid var(--lime);
+}
+
+.auth-dialog__option--premium {
+  border-color: color-mix(in srgb, var(--gold-fill) 60%, transparent);
+  border-top: 3px solid var(--gold-fill);
+}
+
+.auth-dialog__option-note {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.auth-dialog__choice-foot {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+@keyframes auth-dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes auth-dialog-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes auth-dialog-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes auth-dialog-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+// Phones: a full-height sheet with the patch as a compact row.
+@media (max-width: 640px) {
+  .auth-dialog {
+    place-items: end stretch;
+    padding: 36px 0 0;
+  }
+
+  .auth-dialog__card,
+  .auth-dialog__card--signup,
+  .auth-dialog__card--done {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    align-content: start;
+    grid-template-columns: minmax(0, 1fr);
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    animation-name: auth-dialog-sheet;
+    animation-duration: 0.32s;
+  }
+
+  .auth-dialog__grip {
+    display: block;
+    justify-self: center;
+    width: 40px;
+    height: 4px;
+    margin-top: 8px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+
+  .auth-dialog__body {
+    gap: 18px;
+    padding: 4px 16px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .auth-dialog__title {
+    font-size: 2.5rem;
+  }
+
+  .auth-dialog__patch-panel {
+    display: none;
+  }
+
+  .auth-dialog__patch-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.75rem;
+
+    span {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    strong {
+      overflow: hidden;
+      color: var(--lime);
+      font-family: var(--font-display), var(--font-body), sans-serif;
+      font-size: 1.375rem;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+  }
+
+  .auth-dialog__input {
+    min-height: 50px;
+  }
+
+  .auth-dialog__done {
+    align-content: center;
+    min-height: 70dvh;
+  }
+
+  .auth-dialog__choice {
+    padding: 8px 16px 24px;
+  }
+
+  .auth-dialog__choice-head {
+    align-items: flex-start;
+
+    .ocht-orbit {
+      display: none;
+    }
+
+    .auth-dialog__done-title {
+      font-size: 1.875rem;
+    }
+  }
+
+  .auth-dialog__choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auth-dialog__option ul {
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-dialog__scrim,
+  .auth-dialog__card,
+  .auth-dialog__done > * {
+    animation: none !important;
+  }
+}

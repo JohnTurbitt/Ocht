@@ -68,7 +68,7 @@ export function isPlausibleReport(report: SavedReport): boolean {
 }
 
 /** Same format and identical splits: the same race saved more than once. */
-export function reportSignature(report: SavedReport): string {
+function reportSignature(report: SavedReport): string {
   return [
     formatOf(report),
     ...reportSegments(report).map((segment) => `${segment.key}:${segment.seconds}`),

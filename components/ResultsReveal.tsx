@@ -6,6 +6,7 @@ import { calculateRaceReadiness, readinessLabel } from "@/lib/readiness";
 import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
 import type { Patch } from "@/lib/patches";
 import type { Chapter } from "@/lib/tain";
+import { TRIAL_DAYS } from "@/lib/premium";
 import { CountUp } from "./CountUp";
 import { PatchArt } from "./PatchArt";
 import { patchTitle } from "./PatchPanel";
@@ -18,6 +19,9 @@ type ResultsRevealProps = {
   patch?: Patch | null;
   /** Táin chapters this race sealed. */
   chapters?: Chapter[];
+  /** Free athletes still earn chapters; the map itself is Premium. */
+  tainLocked?: boolean;
+  onUnlockTain?: () => void;
   onViewMap?: () => void;
   onClose: () => void;
   onViewArchetype: () => void;
@@ -31,6 +35,8 @@ export function ResultsReveal({
   isNewPB = false,
   patch = null,
   chapters = [],
+  tainLocked = false,
+  onUnlockTain,
   onViewMap,
   onClose,
   onViewArchetype,
@@ -133,12 +139,23 @@ export function ResultsReveal({
             <div>
               <span>
                 {chapters.length > 1
-                  ? `${chapters.length} chapters sealed · the Táin`
-                  : `Chapter ${chapters[0].numeral} sealed · the Táin`}
+                  ? `${chapters.length} chapters ${tainLocked ? "earned" : "sealed"} · the Táin`
+                  : `Chapter ${chapters[0].numeral} ${tainLocked ? "earned" : "sealed"} · the Táin`}
               </span>
               <strong>{chapters[chapters.length - 1].title}</strong>
-              <p>{chapters[chapters.length - 1].place}</p>
-              {onViewMap ? (
+              {tainLocked ? (
+                <>
+                  <p>Earned and kept. Unlock the Táin to see it on the map.</p>
+                  {onUnlockTain ? (
+                    <button className="btn btn--sm results-reveal__unlock" type="button" onClick={onUnlockTain}>
+                      Unlock the Táin · {TRIAL_DAYS} days free
+                    </button>
+                  ) : null}
+                </>
+              ) : (
+                <p>{chapters[chapters.length - 1].place}</p>
+              )}
+              {!tainLocked && onViewMap ? (
                 <button className="btn btn--secondary btn--sm" type="button" onClick={onViewMap}>
                   See the map
                 </button>

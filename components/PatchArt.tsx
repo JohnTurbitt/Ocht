@@ -27,7 +27,7 @@ function octagonPath(cx: number, cy: number, r: number) {
   );
 }
 
-export const PATCH_SHAPES: Record<PatchShape | "rocker", { viewBox: [number, number]; d: string }> = {
+const PATCH_SHAPES: Record<PatchShape | "rocker", { viewBox: [number, number]; d: string }> = {
   octagon: { viewBox: [200, 200], d: octagonPath(100, 100, 93) },
   roundel: { viewBox: [200, 200], d: "M7 100a93 93 0 1 0 186 0a93 93 0 1 0-186 0Z" },
   shield: { viewBox: [200, 206], d: "M100 7 L188 30 V96 C188 152 148 184 100 199 C52 184 12 152 12 96 V30 Z" },

@@ -74,7 +74,7 @@ export function DemoModal({ onClose, onLoadSample, onEnterOwn }: DemoModalProps)
           <button type="button" onClick={onLoadSample}>
             Load sample race
           </button>
-          <button className="button-secondary" type="button" onClick={onEnterOwn}>
+          <button className="btn btn--secondary" type="button" onClick={onEnterOwn}>
             I will enter my own
           </button>
         </div>

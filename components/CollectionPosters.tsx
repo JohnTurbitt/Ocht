@@ -4,7 +4,8 @@ import { RefObject } from "react";
 import { formatTime } from "@/lib/analysis";
 import { fullPanelSize, type Patch, type PatchCollection } from "@/lib/patches";
 import { isTeamDivision, raceDivisionLabels } from "@/lib/raceEvent";
-import { AvatarMark } from "./AvatarMark";
+import { PatchAvatar } from "./PatchAvatar";
+import { DEFAULT_PATCH, resolvePatch, type ResolvedPatch } from "@/lib/avatarPatch";
 import { OchtShield } from "./OchtShield";
 import { PatchArt, patchMonth } from "./PatchArt";
 import { PatchBoard, patchTitle } from "./PatchPanel";
@@ -25,8 +26,7 @@ type CollectionPosterProps = {
   patch: Patch | null;
   collection: PatchCollection;
   athleteName?: string;
-  avatarColor?: string;
-  avatarIcon?: string;
+  avatar?: ResolvedPatch;
   showAthlete?: boolean;
   captureRef?: RefObject<HTMLDivElement | null>;
   /** For the chapter poster: the chapter this race sealed. */
@@ -70,8 +70,7 @@ export function CollectionPoster({
   patch,
   collection,
   athleteName,
-  avatarColor,
-  avatarIcon,
+  avatar,
   showAthlete = true,
   captureRef,
   chapter = null,
@@ -79,7 +78,6 @@ export function CollectionPoster({
   chapterRace = null,
   tainEarnedCount = 0,
 }: CollectionPosterProps) {
-  const initial = athleteName?.trim().charAt(0).toUpperCase() || "";
   const { patches, milestone } = collection;
   const first = patches[0];
   const last = patches[patches.length - 1];
@@ -122,8 +120,12 @@ export function CollectionPoster({
         </span>
         {showAthlete && athleteName ? (
           <span className="race-poster__athlete">
-            <span className="race-poster__avatar" style={{ background: avatarColor }}>
-              <AvatarMark icon={avatarIcon ?? "initial"} initial={initial} />
+            <span className="race-poster__avatar">
+              <PatchAvatar
+                patch={avatar ?? resolvePatch(DEFAULT_PATCH, { name: athleteName, raceCount: 0, premium: false })}
+                size={64}
+                plain
+              />
             </span>
             {athleteName}
           </span>

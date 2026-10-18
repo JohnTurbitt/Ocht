@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatTime } from "@/lib/analysis";
+import { formatTime, formatSignedTime } from "@/lib/analysis";
 import {
   compareReports,
   distinctRaces,
@@ -10,6 +10,7 @@ import {
   type HistorySegment,
 } from "@/lib/raceHistory";
 import type { SavedReport } from "@/lib/reportStorage";
+import { shortDate, longDate } from "@/lib/dates";
 
 type CompareRacesProps = {
   reports: SavedReport[];
@@ -20,24 +21,6 @@ type CompareRacesProps = {
 
 // Wall-clock length of a full ghost race.
 const GHOST_DURATION_SECONDS = 12;
-
-function shortDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-}
-
-function longDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function signed(seconds: number) {
-  const rounded = Math.round(seconds);
-  if (rounded === 0) return "0:00";
-  return `${rounded > 0 ? "+" : "−"}${formatTime(Math.abs(rounded))}`;
-}
 
 /** Fractional position (0-16 for HYROX) reached by a race at clock time t. */
 function racePosition(segments: HistorySegment[], time: number) {
@@ -196,7 +179,7 @@ function CompareResult({
                 : "compare__big"
           }
         >
-          {totalDeltaSeconds === 0 ? "Level" : signed(totalDeltaSeconds)}
+          {totalDeltaSeconds === 0 ? "Level" : formatSignedTime(totalDeltaSeconds)}
         </strong>
         <div className="compare__verdict-copy">
           <p>{verdict}</p>
@@ -213,7 +196,7 @@ function CompareResult({
                       style={{ width: `${(Math.abs(delta.deltaSeconds) / maxSwing) * 100}%` }}
                     />
                   </span>
-                  <span className="swing__value">{signed(delta.deltaSeconds)}</span>
+                  <span className="swing__value">{formatSignedTime(delta.deltaSeconds)}</span>
                 </li>
               ))}
             </ol>
@@ -248,7 +231,7 @@ function CompareResult({
                   {delta.deltaSeconds < 0 ? (
                     <>
                       <i style={{ width: `${width}%` }} />
-                      <b style={{ right: `calc(${width}% + 6px)` }}>{signed(delta.deltaSeconds)}</b>
+                      <b style={{ right: `calc(${width}% + 6px)` }}>{formatSignedTime(delta.deltaSeconds)}</b>
                     </>
                   ) : null}
                 </span>
@@ -257,7 +240,7 @@ function CompareResult({
                   {delta.deltaSeconds > 0 ? (
                     <>
                       <i style={{ width: `${width}%` }} />
-                      <b style={{ left: `calc(${width}% + 6px)` }}>{signed(delta.deltaSeconds)}</b>
+                      <b style={{ left: `calc(${width}% + 6px)` }}>{formatSignedTime(delta.deltaSeconds)}</b>
                     </>
                   ) : null}
                 </span>

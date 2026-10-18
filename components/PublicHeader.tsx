@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { OchtShield } from "@/components/OchtShield";
+import { PublicAccountActions } from "@/components/PublicAccountActions";
+import { SiteHeader } from "@/components/SiteHeader";
 
 const GUIDES = [
   { href: "/what-is-hyrox", label: "What is HYROX?" },
@@ -12,18 +13,11 @@ type PublicHeaderProps = {
   current?: (typeof GUIDES)[number]["href"];
 };
 
-/** Header for the public pages: brand, the race guides, and account actions. */
+/** The site header on public pages: the race guides, then account actions. */
 export function PublicHeader({ current }: PublicHeaderProps) {
   return (
-    <header className="landing-header">
-      <Link className="landing-header__brand" href="/">
-        <OchtShield className="landing-header__shield" size={22} />
-        <span className="landing-header__wordmark">
-          ocht<em>.</em>
-        </span>
-        <span className="sr-only"> home</span>
-      </Link>
-      <nav className="landing-header__guides" aria-label="Race guides">
+    <SiteHeader brandHref="/" variant="public" actions={<PublicAccountActions />}>
+      <nav className="site-header__guides" aria-label="Race guides">
         {GUIDES.map((guide) => (
           <Link
             key={guide.href}
@@ -34,12 +28,6 @@ export function PublicHeader({ current }: PublicHeaderProps) {
           </Link>
         ))}
       </nav>
-      <div className="landing-header__actions">
-        <Link href="/app?auth=login">Log in</Link>
-        <Link className="btn btn--primary btn--sm" href="/app?auth=signup">
-          Sign up free
-        </Link>
-      </div>
-    </header>
+    </SiteHeader>
   );
 }

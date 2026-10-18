@@ -3,13 +3,15 @@ import type { RaceEvent } from "./raceEvent";
 import { RaceFormat } from "./raceFormats";
 import { SavedReport } from "./reportStorage";
 import { TrainingContext } from "./trainingContext";
+import type { PlanPrice } from "./premium";
+import type { SubscriptionStatus } from "./billing";
 
 export type AuthUser = {
   id: string;
   email: string;
   emailVerified: boolean;
   name: string | null;
-  subscription: "FREE" | "ACTIVE" | "PAST_DUE" | "CANCELED";
+  subscription: SubscriptionStatus;
   defaultLevel: Level;
   defaultTargetTime: string;
   createdAt: string;
@@ -202,6 +204,11 @@ export async function deleteAccount() {
   const response = await fetch("/api/auth/me", { method: "DELETE" });
 
   await readApiResponse<{ ok: true }>(response);
+}
+
+export async function getPlanPrice() {
+  const response = await fetch("/api/billing/price");
+  return readApiResponse<{ price: PlanPrice | null; trialDays: number }>(response);
 }
 
 export async function startCheckout(returnTo?: string) {

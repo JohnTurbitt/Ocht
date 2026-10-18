@@ -17,8 +17,9 @@ export default function RefundsPage() {
       <h1>Refunds and Cancellation</h1>
       <p>
         Paid subscriptions are managed through Stripe. Signed-in customers can
-        open the billing portal from the account panel to cancel or manage their
-        subscription.
+        open the billing portal from Settings, under Billing, to cancel or manage
+        their subscription. New subscribers get a 7-day free trial: cancel before
+        it ends and you won&apos;t be charged.
       </p>
 
       <h2>Cancellation</h2>

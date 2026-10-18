@@ -1,7 +1,12 @@
 import { useState } from "react";
 import type { AuthUser } from "@/lib/apiClient";
 import { PREMIUM_SELF_SERVE_ENABLED } from "@/lib/featureFlags";
-import { persistPremiumStepSkipped, readPremiumStepSkipped } from "@/lib/preferences";
+import {
+  clearPremiumStepSkipped,
+  persistPremiumStepSkipped,
+  readPremiumStepSkipped,
+} from "@/lib/preferences";
+import { PREMIUM_BETA_NOTE, TRIAL_DAYS, showPremiumChecklistStep } from "@/lib/premium";
 
 type OnboardingChecklistProps = {
   user: AuthUser;
@@ -23,6 +28,9 @@ type OnboardingStep = {
   disabled?: boolean;
   secondaryActionLabel?: string;
   onSecondaryAction?: () => void;
+  /** Set aside by the athlete rather than done; shown as "Skipped" with an undo. */
+  skipped?: boolean;
+  onUndo?: () => void;
 };
 
 export function OnboardingChecklist({
@@ -43,6 +51,17 @@ export function OnboardingChecklist({
     setPremiumSkipped(true);
   }
 
+  function undoSkipPremiumStep() {
+    clearPremiumStepSkipped(user.id);
+    setPremiumSkipped(false);
+  }
+
+  // Premium is only offered once there is a report it can improve.
+  const offerPremium = showPremiumChecklistStep({
+    savedReportCount,
+    subscription: user.subscription,
+  });
+
   const steps: OnboardingStep[] = [
     {
       id: "verify-email",
@@ -60,27 +79,29 @@ export function OnboardingChecklist({
       actionLabel: "Create report",
       onAction: onCreateReport,
     },
-    PREMIUM_SELF_SERVE_ENABLED
-      ? {
-          id: "premium",
-          title: "Unlock premium",
-          detail: "Open full reports, custom formats and premium analysis.",
-          complete: user.subscription === "ACTIVE" || premiumSkipped,
-          actionLabel: billingLoading ? "Opening..." : "Upgrade",
-          onAction: onStartCheckout,
-          disabled: billingLoading,
-          secondaryActionLabel: "Later",
-          onSecondaryAction: skipPremiumStep,
-        }
-      : {
-          id: "premium",
-          title: "Unlock premium",
-          detail:
-            "Premium is beta testers only right now — email support@ocht.app for early access.",
-          complete: user.subscription === "ACTIVE" || premiumSkipped,
-          secondaryActionLabel: "Later",
-          onSecondaryAction: skipPremiumStep,
-        },
+    ...(offerPremium
+      ? [
+          {
+            id: "premium",
+            title: "Turn your report into a race plan",
+            detail: PREMIUM_SELF_SERVE_ENABLED
+              ? `Every leak ranked, your split plan and four weeks of sessions. ${TRIAL_DAYS} days free.`
+              : PREMIUM_BETA_NOTE,
+            complete: premiumSkipped,
+            skipped: premiumSkipped,
+            onUndo: undoSkipPremiumStep,
+            ...(PREMIUM_SELF_SERVE_ENABLED
+              ? {
+                  actionLabel: billingLoading ? "Opening..." : `Start ${TRIAL_DAYS}-day free trial`,
+                  onAction: () => onStartCheckout(),
+                  disabled: billingLoading,
+                }
+              : {}),
+            secondaryActionLabel: "Not now",
+            onSecondaryAction: skipPremiumStep,
+          } satisfies OnboardingStep,
+        ]
+      : []),
   ];
   const completedCount = steps.filter((step) => step.complete).length;
 
@@ -93,7 +114,7 @@ export function OnboardingChecklist({
       <div className="onboarding__header">
         <div>
           <p className="eyebrow">Account setup</p>
-          <h2>Finish setting up Ocht</h2>
+          <h2>Get race-ready</h2>
         </div>
         <div
           className="onboarding__progress"
@@ -107,7 +128,9 @@ export function OnboardingChecklist({
           onClick={onDismiss}
           aria-label="Dismiss setup checklist"
         >
-          x
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
         </button>
       </div>
 
@@ -130,7 +153,7 @@ export function OnboardingChecklist({
               <div className="onboarding__step-actions">
                 {step.actionLabel && step.onAction ? (
                   <button
-                    className="button-secondary"
+                    className="btn btn--secondary btn--sm"
                     type="button"
                     onClick={step.onAction}
                     disabled={step.disabled}
@@ -149,7 +172,16 @@ export function OnboardingChecklist({
                 ) : null}
               </div>
             ) : null}
-            {step.complete ? (
+            {step.skipped ? (
+              <span className="onboarding__done onboarding__done--skipped">
+                Skipped
+                {step.onUndo ? (
+                  <button className="onboarding__step-later" type="button" onClick={step.onUndo}>
+                    Undo
+                  </button>
+                ) : null}
+              </span>
+            ) : step.complete ? (
               <span className="onboarding__done">Done</span>
             ) : null}
           </div>

@@ -6,6 +6,7 @@ import { logServerError } from "@/lib/logging";
 import { prisma } from "@/lib/prisma";
 import { guardBrowserMutation } from "@/lib/security";
 import { createSessionToken, hashSessionToken } from "@/lib/session";
+import { getAppUrl } from "@/lib/appUrl";
 
 const resetTokenMaxAgeMs = 30 * 60 * 1000;
 
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
       const token = createSessionToken();
       const resetUrl = new URL(
         `/reset-password?token=${encodeURIComponent(token)}`,
-        process.env.NEXT_PUBLIC_APP_URL ?? request.nextUrl.origin,
+        getAppUrl(request),
       );
 
       await prisma.passwordResetToken.create({

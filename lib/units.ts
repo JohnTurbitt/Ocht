@@ -22,7 +22,7 @@ export function getRunDistanceKm(raceFormat: RaceFormat) {
   return 1;
 }
 
-export function getUnitDistanceKm(unit: DistanceUnit) {
+function getUnitDistanceKm(unit: DistanceUnit) {
   return unit === "mi" ? mileInKm : 1;
 }
 

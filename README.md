@@ -4,12 +4,12 @@ Ocht is a mobile-first race split analyzer for hybrid athletes. Ocht means eight
 
 ## Tech Stack
 
-- Next.js
-- React
-- TypeScript
-- SCSS
-- Prisma
-- PostgreSQL
+- Next.js, React, TypeScript, SCSS
+- Prisma on PostgreSQL (Neon)
+- Stripe (subscriptions, 7-day trial, customer portal)
+- Resend (verification and password-reset email)
+- Strava API (training data)
+- Vercel (hosting and analytics)
 
 Current analysis:
 
@@ -35,7 +35,7 @@ Backend foundation:
 - server-backed saved report history
 - Stripe checkout route and subscription webhook
 - Stripe customer portal for subscription management
-- paid report copy, share, download, and print actions
+- share posters for every report (share, copy, download)
 - Ocht premium badge for paid-only report features
 - launch trust pages for privacy, terms, refunds, and contact
 - calculation methodology page for beta trust and review
@@ -52,8 +52,6 @@ Planned additions:
 
 - race-day pace card
 - benchmark bands
-- compare two reports
-- performance trend dashboard
 - manual HR and RPE inputs
 
 ## Upcoming Premium Features
@@ -72,19 +70,7 @@ Planned premium roadmap, in suggested build order:
    - User marker and target marker on the same visual.
    - Clear indication of where the athlete is closest to each level.
 
-3. Compare two reports
-   - Select two saved reports and compare total time gained or lost.
-   - Show run improvement, station improvement, and segment deltas.
-   - Summarize what changed between attempts.
-
-4. Performance trend dashboard
-   - Projected finish trend over time.
-   - Target gap trend.
-   - Average run trend.
-   - Biggest leak history.
-   - Station leak trend from saved reports.
-
-5. Manual HR and RPE inputs
+3. Manual HR and RPE inputs
    - Optional RPE per segment.
    - Optional average or max HR per segment.
    - Segment notes for effort, pacing, or execution.
@@ -93,13 +79,19 @@ Planned premium roadmap, in suggested build order:
 
 ## Paid Report Boundary
 
-Free users can use the built-in HYROX, TRYKA 800, and TRYKA 500 formats and see
-the projected finish, run summary, target gap, and the first two ranked leaks.
-Paid users unlock the full leak list, custom race builder, saved custom
-templates, training priorities, four-week focus, target simulator, station
-ranking, print view, and calculation breakdown. Paid users can also copy a
-coach-friendly summary, share a report image when the browser supports native
-file sharing, download a text report, or print the report.
+`lib/premium.ts` is the single source for what is free and what is Premium;
+every upsell reads its lists from there.
+
+Free: unlimited saved reports on the HYROX, TRYKA 800 and TRYKA 500 formats;
+race overview, flow map, target and readiness; the two biggest time leaks;
+athlete type and roxzone cost; share posters and the patch collection; the
+Live tracker, progress and records.
+
+Premium (7-day free trial for first-time subscribers): every leak ranked, the
+next-race split plan and Race Blueprint target times, pace decay, station
+index and hangover, the four-week playbook and target simulator, the Táin map
+(chapters are still earned on the free plan), custom formats and templates,
+Strava fitness insights, and gold thread on patches.
 
 ## Stripe Setup
 
@@ -168,8 +160,7 @@ NEXT_PUBLIC_APP_URL=https://your-domain.com
 STRIPE_SECRET_KEY=sk_live_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 STRIPE_PRICE_ID=price_...
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...
-NEXT_PUBLIC_STRIPE_PRICE_ID=price_...
+NEXT_PUBLIC_PREMIUM_SELF_SERVE_ENABLED=true
 ```
 
 Before launch:
@@ -220,8 +211,8 @@ with the one-off script, against whichever database your active `.env` points
 at:
 
 ```bash
-npx tsx prisma/set-admin.ts you@example.com          # grant
-npx tsx prisma/set-admin.ts you@example.com --revoke  # revoke
+npm run admin:set -- you@example.com           # grant
+npm run admin:set -- you@example.com --revoke  # revoke
 ```
 
 Admins get an `/admin` dashboard to search users and drill into an account's
@@ -274,7 +265,7 @@ your own account separately to test that flow for real.
 
 ```bash
 npx prisma migrate deploy   # first time only, against a fresh dev database
-npx tsx prisma/seed-dev.ts  # safe to re-run; wipes and recreates these 4 accounts
+npm run db:seed  # safe to re-run; wipes and recreates these 4 accounts
 ```
 
 | Email | Level | Race format | Reports |
@@ -302,6 +293,8 @@ render without needing a real Stripe checkout locally.
 | `npm run prisma:generate` | Regenerate the Prisma client |
 | `npm run prisma:migrate` | Create/apply a dev migration |
 | `npm run prisma:studio` | Open Prisma Studio against the active `DATABASE_URL` |
+| `npm run db:seed` | Seed the four local dev accounts (see below) |
+| `npm run admin:set -- <email> [--revoke]` | Grant or revoke admin access |
 
 ## Environment Variables
 
@@ -311,13 +304,11 @@ committed template only — nothing reads it directly.
 | Variable | Required | Description |
 |---|---|---|
 | `DATABASE_URL` | Yes | Postgres connection string (Ocht runs on Neon in dev and prod) |
-| `NEXT_PUBLIC_APP_URL` | Yes | Public site origin; used to build checkout/portal/OAuth return URLs |
-| `NEXT_PUBLIC_ANALYTICS_ENABLED` | No | `true` to enable Vercel Analytics (default `false`) |
+| `NEXT_PUBLIC_APP_URL` | Yes | Public site origin with no trailing path, e.g. `https://ocht.app`; builds checkout, portal, email and OAuth links (`lib/appUrl.ts`) |
+| `NEXT_PUBLIC_ANALYTICS_ENABLED` | No | `true` to also send Vercel Analytics outside production (production builds always send it, after cookie consent) |
 | `STRIPE_SECRET_KEY` | Yes (for billing) | Stripe secret key |
 | `STRIPE_WEBHOOK_SECRET` | Yes (for billing) | Stripe webhook signing secret |
-| `STRIPE_PRICE_ID` | Yes (for billing) | Server-side recurring price id |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Yes (for billing) | Stripe publishable key |
-| `NEXT_PUBLIC_STRIPE_PRICE_ID` | Yes (for billing) | Client-side recurring price id |
+| `STRIPE_PRICE_ID` | Yes (for billing) | Recurring `price_...` id; checkout uses it and the paywall shows its amount (7-day trial added at checkout) |
 | `NEXT_PUBLIC_PREMIUM_SELF_SERVE_ENABLED` | No | `true` to show the real checkout/upgrade buttons (default `false` shows a "beta testers only" note instead — grant access manually via `/admin` until live Stripe keys are ready) |
 | `RESEND_API_KEY` | Yes (for email) | Resend API key for verification/reset emails |
 | `EMAIL_FROM` | Yes (for email) | From address, e.g. `Ocht <support@ocht.app>` |
@@ -325,12 +316,9 @@ committed template only — nothing reads it directly.
 | `STRAVA_CLIENT_SECRET` | Yes (for Strava) | Strava OAuth app client secret |
 | `STRAVA_TOKEN_ENCRYPTION_KEY` | Yes (for Strava) | 32-byte key to encrypt stored tokens: `openssl rand -base64 32` |
 
-`.env` must be saved as plain UTF-8 (no BOM). Prisma 7 doesn't auto-load
-`.env`, so `prisma.config.ts` hand-rolls the reader; a BOM at the start of the
-file breaks its regex and the Prisma CLI silently falls back to the
-`postgres:postgres@localhost` placeholder, while `next dev` (which strips the
-BOM) keeps working. If a Prisma CLI command fails auth but the app doesn't,
-check `.env`'s encoding first.
+Prisma 7 doesn't auto-load `.env`, so `prisma.config.ts` reads it itself
+(tolerating a UTF-8 BOM). If a Prisma CLI command fails auth while the app
+works, check that `DATABASE_URL` is set in `.env`.
 
 ## Product Direction
 

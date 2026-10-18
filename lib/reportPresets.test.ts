@@ -3,7 +3,6 @@ import {
   cloneReportPreset,
   defaultCustomReportPreset,
   defaultReportPreset,
-  emptyReportPreset,
   sampleReportPreset,
   tryka500Preset,
   tryka800Preset,
@@ -27,15 +26,6 @@ describe("report presets", () => {
     expect(tryka800Preset.raceFormat).toBe("tryka800");
     expect(tryka500Preset.raceFormat).toBe("tryka500");
     expect(defaultCustomReportPreset.raceFormat).toBe("custom");
-  });
-
-  it("provides an empty preset for clearing the form", () => {
-    expect(emptyReportPreset.goal).toBe("");
-    expect(emptyReportPreset.targetTime).toBe("");
-    expect(emptyReportPreset.runs.every((split) => split === "")).toBe(true);
-    expect(
-      Object.values(emptyReportPreset.stationSplits).every((split) => split === ""),
-    ).toBe(true);
   });
 
   it("clones nested preset values before editing", () => {

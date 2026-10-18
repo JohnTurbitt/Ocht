@@ -160,25 +160,3 @@ button:focus-visible {
   );
 }
 
-// Shared baseline for the legacy `.button-secondary` class so it looks like
-// `.btn--secondary` everywhere it is used (context files may refine further).
-.button-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: auto;
-  min-height: 44px;
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0 16px;
-  background: var(--field);
-  color: var(--ink);
-  font-weight: 800;
-}
-
-.button-secondary:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--teal) 42%, var(--line));
-  background: var(--surface);
-}

@@ -65,52 +65,6 @@
   margin-bottom: 32px;
 }
 
-.app-splash__ring {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  border: 1px solid color-mix(in srgb, var(--lime) 45%, transparent);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  animation: loader-ring-expand 2.4s ease-out infinite;
-}
-
-.app-splash__ring:nth-child(1) {
-  width: 80px;
-  height: 80px;
-  animation-delay: 0s;
-}
-
-.app-splash__ring:nth-child(2) {
-  width: 120px;
-  height: 120px;
-  animation-delay: 0.6s;
-}
-
-.app-splash__ring:nth-child(3) {
-  width: 160px;
-  height: 160px;
-  animation-delay: 1.2s;
-}
-
-@keyframes loader-ring-expand {
-  0% {
-    opacity: 0.6;
-    transform: translate(-50%, -50%) scale(0.6);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1.4);
-  }
-}
-
-.app-splash__shield {
-  position: relative;
-  z-index: 2;
-  display: block;
-  animation: loader-shield-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
 .loader-shield-body {
   /* Always brand lime, not var(--lime) — this is the Ocht logo mark, exempt
      from the light-mode text-contrast fix (WCAG excludes logotypes from
@@ -120,17 +74,6 @@
 
 .loader-shield-glyph {
   fill: var(--badge-ink);
-}
-
-@keyframes loader-shield-in {
-  from {
-    opacity: 0;
-    transform: scale(0.5) rotate(-10deg);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
 }
 
 .app-splash__wordmark {
@@ -265,52 +208,7 @@
 }
 
 .report-overlay__ring {
-  position: relative;
-  margin-bottom: 28px;
-}
-
-.report-overlay__ring svg {
-  display: block;
-}
-
-.report-overlay__track {
-  stroke: var(--line);
-}
-
-.report-overlay__seg {
-  stroke: var(--line);
-  transition: stroke 0.35s ease;
-}
-
-.report-overlay__seg--lit {
-  stroke: var(--lime);
-}
-
-.report-overlay__label {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-}
-
-.report-overlay__pct {
-  font-family: var(--font-display), var(--font-body), sans-serif;
-  font-size: 1.75rem;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.report-overlay__status {
-  font-size: 0.6rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
+  margin-bottom: 24px;
 }
 
 .report-overlay__steps {
@@ -401,24 +299,7 @@
   }
 }
 
-// ── Octagon spinner (inline / button loading) ──────────────────────
-.octagon-spinner {
-  display: inline-block;
-  flex-shrink: 0;
-  vertical-align: -0.18em;
-  color: currentColor;
-  animation: loader-spin 1.4s linear infinite;
-}
-
-.octagon-spinner__track {
-  stroke: currentColor;
-  opacity: 0.3;
-}
-
-.octagon-spinner__head {
-  stroke: currentColor;
-}
-
+// ── Button loading: label beside the inline orbit ────────────────────
 .button-loading {
   display: inline-flex;
   align-items: center;
@@ -434,13 +315,8 @@
 // ── Reduced motion ─────────────────────────────────────────────────
 @media (prefers-reduced-motion: reduce) {
   .app-splash *,
-  .report-overlay *,
-  .octagon-spinner {
+  .report-overlay * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-  }
-
-  .octagon-spinner {
-    animation: none !important;
   }
 }

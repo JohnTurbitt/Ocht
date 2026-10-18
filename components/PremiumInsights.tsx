@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { formatTime, levelLabels, type Analysis } from "@/lib/analysis";
+import { formatTime, levelLabels, type Analysis, formatSignedTime } from "@/lib/analysis";
 import {
   buildPaceDecay,
   buildStationHangover,
@@ -12,12 +12,6 @@ import {
 } from "@/lib/playbook";
 
 type InsightProps = { analysis: Analysis };
-
-function signedTime(seconds: number) {
-  const rounded = Math.round(seconds);
-  if (rounded === 0) return "0:00";
-  return `${rounded > 0 ? "+" : "−"}${formatTime(Math.abs(rounded))}`;
-}
 
 function signedPercent(ratio: number) {
   const value = Math.round(ratio * 100);
@@ -68,7 +62,7 @@ export function PaceDecayCurve({ analysis }: InsightProps) {
       <p className="insight__headline">{headline}</p>
       <div className="insight__stats">
         <span>
-          <strong>{signedTime(slopeSecondsPerRun)}</strong> per run
+          <strong>{formatSignedTime(slopeSecondsPerRun)}</strong> per run
         </span>
         <span>
           <strong>{fadeStartIndex == null ? "No fade" : `Run ${fadeStartIndex + 1}`}</strong>
@@ -252,7 +246,7 @@ export function NextRacePlan({ analysis, plan }: InsightProps & { plan: SplitPla
         <div className="plan-head__finish">
           <span>Plan finish</span>
           <strong>{formatTime(plan.planFinishSeconds)}</strong>
-          <small>{signedTime(-saving)} on this race</small>
+          <small>{formatSignedTime(-saving)} on this race</small>
         </div>
         <p className="plan-head__note">
           This race minus the realistic gain on your top leaks. Hold every run near{" "}
@@ -285,7 +279,7 @@ export function NextRacePlan({ analysis, plan }: InsightProps & { plan: SplitPla
               <span role="cell">{formatTime(split.actualSeconds)}</span>
               <span role="cell" className="plan-table__plan">
                 {formatTime(split.planSeconds)}
-                {delta < 0 ? <small>{signedTime(delta)}</small> : null}
+                {delta < 0 ? <small>{formatSignedTime(delta)}</small> : null}
               </span>
               <span role="cell" className="plan-table__clock">
                 {formatTime(split.checkpointSeconds)}
@@ -405,7 +399,7 @@ export function StationHangover({ analysis }: InsightProps) {
   const worst = [...hangover].sort((a, b) => b.deltaSeconds - a.deltaSeconds)[0];
   const summary =
     worst.deltaSeconds >= 3
-      ? `The run after ${worst.label} was ${signedTime(worst.deltaSeconds)} slower than your pace trend. That's the station to train straight into a run.`
+      ? `The run after ${worst.label} was ${formatSignedTime(worst.deltaSeconds)} slower than your pace trend. That's the station to train straight into a run.`
       : "No station noticeably slowed the run after it. Your transitions back into running hold up.";
 
   return (
@@ -425,7 +419,7 @@ export function StationHangover({ analysis }: InsightProps) {
                 />
               </span>
               <span className={`hangover__value hangover__value--${slower ? "slower" : "faster"}`}>
-                {signedTime(entry.deltaSeconds)}
+                {formatSignedTime(entry.deltaSeconds)}
               </span>
             </div>
           );

@@ -34,12 +34,13 @@ const webAppJsonLd = {
 
 export default function PacingCalculatorPage() {
   return (
-    <main className="format-page pacing-calculator-page">
+    <>
+      <PublicHeader current="/hyrox-pacing-calculator" />
+    <main id="main-content" className="format-page pacing-calculator-page">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppJsonLd) }}
       />
-      <PublicHeader current="/hyrox-pacing-calculator" />
 
       <FormatHero
         title="HYROX pacing calculator"
@@ -48,5 +49,6 @@ export default function PacingCalculatorPage() {
 
       <PacingCalculator />
     </main>
+    </>
   );
 }

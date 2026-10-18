@@ -53,6 +53,10 @@ type SplitFormProps = {
   customTemplates: CustomTemplate[];
   onRaceFormatChange: (value: RaceFormat) => void;
   onCustomFormatClick: () => void;
+  /** Shown in place of an error when a free athlete picks Custom. */
+  showCustomUpsell?: boolean;
+  onUnlockCustom?: () => void;
+  onDismissCustomUpsell?: () => void;
   onAddRun: () => void;
   onRemoveRun: (index: number) => void;
   onAddCustomStation: () => void;
@@ -141,6 +145,9 @@ export function SplitForm({
   customTemplates,
   onRaceFormatChange,
   onCustomFormatClick,
+  showCustomUpsell = false,
+  onUnlockCustom,
+  onDismissCustomUpsell,
   onAddRun,
   onRemoveRun,
   onAddCustomStation,
@@ -492,6 +499,24 @@ export function SplitForm({
                 <span className="format-card__sub">Build your own</span>
               </button>
             </div>
+            {showCustomUpsell ? (
+              <div className="premium-inline" role="status">
+                <strong>Custom formats are part of Premium</strong>
+                <p>Build and save your own race formats, and keep them as templates for every race after.</p>
+                <div className="premium-inline__actions">
+                  {onUnlockCustom ? (
+                    <button className="btn btn--sm btn--cut premium-unlock-link" type="button" onClick={onUnlockCustom}>
+                      Try Premium free
+                    </button>
+                  ) : null}
+                  {onDismissCustomUpsell ? (
+                    <button className="premium-inline__dismiss" type="button" onClick={onDismissCustomUpsell}>
+                      Not now
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {isCustom ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatTime, levelLabels } from "@/lib/analysis";
+import { formatTime, levelLabels, formatSignedTime } from "@/lib/analysis";
 import {
   finishStaircase,
   racePodium,
@@ -9,30 +9,13 @@ import {
   type StationRecord,
 } from "@/lib/raceHistory";
 import type { SavedReport } from "@/lib/reportStorage";
+import { shortDate, longDate } from "@/lib/dates";
 
 type RecordsBoardProps = {
   reports: SavedReport[];
   formatLabel: string;
   onSelectReport: (report: SavedReport) => void;
 };
-
-function shortDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-}
-
-function longDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function signed(seconds: number) {
-  const rounded = Math.round(seconds);
-  if (rounded === 0) return "0:00";
-  return `${rounded > 0 ? "+" : "−"}${formatTime(Math.abs(rounded))}`;
-}
 
 const PLACES = ["1st", "2nd", "3rd"];
 
@@ -139,7 +122,7 @@ function StationTile({
       <span
         className={vsBenchmark <= 0 ? "pb-tile__bench pb-tile__bench--ahead" : "pb-tile__bench"}
       >
-        {signed(vsBenchmark)} vs benchmark
+        {formatSignedTime(vsBenchmark)} vs benchmark
       </span>
       {values.length > 1 ? (
         <svg
@@ -201,7 +184,7 @@ export function RecordsBoard({ reports, formatLabel, onSelectReport }: RecordsBo
             {longDate(best.createdAt)} · {levelLabels[best.level]}
           </small>
           {improvement < 0 ? (
-            <span className="records-board__gain">{signed(improvement)} since your first race</span>
+            <span className="records-board__gain">{formatSignedTime(improvement)} since your first race</span>
           ) : null}
         </div>
         {points.length > 1 ? <Staircase points={points} /> : null}

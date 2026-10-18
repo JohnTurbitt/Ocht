@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatTime, levelLabels, parseTime } from "@/lib/analysis";
+import { formatTime, levelLabels, parseTime, formatSignedTime } from "@/lib/analysis";
 import { logbookEntries, type LogbookEntry } from "@/lib/raceHistory";
 import type { SavedReport } from "@/lib/reportStorage";
 import { minPlausibleRunSeconds } from "@/lib/validation";
 import { analysisForReport } from "@/lib/progress";
+import { shortDate } from "@/lib/dates";
 
 type RaceLogbookProps = {
   reports: SavedReport[];
@@ -21,16 +22,6 @@ type RaceLogbookProps = {
 // Export palette shared with the share poster's waveform.
 const WAVE_COLORS = { strong: "#60c878", steady: "#e3a94a", leak: "#f06b5d" } as const;
 
-function signed(seconds: number) {
-  const rounded = Math.round(seconds);
-  if (rounded === 0) return "0:00";
-  return `${rounded > 0 ? "+" : "−"}${formatTime(Math.abs(rounded))}`;
-}
-
-function shortDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-}
-
 function MiniWave({ report }: { report: SavedReport }) {
   const segments = useMemo(() => {
     const analysis = analysisForReport(report);
@@ -45,7 +36,7 @@ function MiniWave({ report }: { report: SavedReport }) {
   const width = 150;
   const base = 26;
   const maxLeak = Math.max(1, ...segments.map((segment) => segment.leakSeconds));
-  const starts = segments.reduce<number[]>((acc, segment, index) => {
+  const starts = segments.reduce<number[]>((acc, _segment, index) => {
     acc.push(index === 0 ? 0 : acc[index - 1] + (segments[index - 1].actualSeconds / total) * width);
     return acc;
   }, []);
@@ -327,7 +318,7 @@ export function RaceLogbook({
                           </>
                         ) : (
                           <>
-                            {signed(change)}
+                            {formatSignedTime(change)}
                             <small>vs {shortDate(previous!.createdAt)}</small>
                           </>
                         )}

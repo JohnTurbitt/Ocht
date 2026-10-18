@@ -1,12 +1,169 @@
-﻿.events-timeline { display:flex; flex-direction:column; padding:4px 0; }
-.events-timeline__item { display:flex; gap:12px; text-decoration:none; color:inherit; padding:8px 0; &:hover .events-timeline__card { border-color:color-mix(in srgb,var(--lime) 40%,transparent); } }
-.events-timeline__item--past { opacity:.4; .events-timeline__node { background:var(--line); } }
-.events-timeline__spine { display:flex; flex-direction:column; align-items:center; width:10px; flex-shrink:0; padding-top:10px; &::before { content:""; flex:1; width:2px; background:var(--line); margin-top:6px; } }
-.events-timeline__item:last-child .events-timeline__spine::before { display:none; }
-.events-timeline__node { width:10px; height:10px; border-radius:50%; background:var(--lime); flex-shrink:0; }
-.events-timeline__card { flex:1; display:flex; flex-direction:column; gap:4px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); margin-bottom:4px; transition:border-color .2s ease; }
-.events-timeline__card-head { display:flex; justify-content:space-between; align-items:center; }
-.events-timeline__countdown { display:inline-flex; align-items:center; padding:2px 8px; background:color-mix(in srgb,var(--lime) 12%,transparent); border:1px solid color-mix(in srgb,var(--lime) 30%,transparent); border-radius:20px; font-size:.68rem; font-weight:700; color:var(--lime); }
-.events-timeline__name { font-size:.88rem; color:var(--ink); font-weight:700; }
-.events-timeline__location { font-size:.72rem; color:var(--muted); margin:0; }
-.events-timeline__meta { font-size:.65rem; color:var(--muted); }
+﻿// styles/_events.scss
+// The race calendar opened from the header's next-race chip
+// (components/UpcomingEventsMenu.tsx, components/EventsList.tsx).
+
+.race-calendar {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 110;
+  display: grid;
+  gap: 4px;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--site-header-h, 56px) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow-md);
+}
+
+.race-calendar__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 8px 8px;
+
+  strong {
+    color: var(--ink);
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    font-size: 1.15rem;
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+
+  span {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+}
+
+.race-calendar__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.race-calendar__group {
+  margin: 10px 8px 2px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.race-calendar__empty {
+  margin: 0;
+  padding: 12px 8px;
+  color: var(--muted);
+}
+
+.race-calendar__source {
+  margin: 8px 0 0;
+  border-top: 1px solid var(--line);
+  padding: 10px 8px 2px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.race-row {
+  display: grid;
+  grid-template-columns: 4.4rem minmax(0, 1fr) auto 12px;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.race-row:hover {
+  background: var(--field);
+}
+
+.race-row:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: -2px;
+}
+
+.race-row__badge {
+  justify-self: start;
+  border: 1.5px solid transparent;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+// HYROX is the filled lime badge; TRYKA is outlined, so the series read apart.
+.race-row__badge--hyrox {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.race-row__badge--tryka {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.race-row__main {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font-size: 0.95rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 0.76rem;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.race-row__when {
+  color: var(--lime);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-row__out {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+// Races that have run: muted colours, not opacity, so text keeps its contrast.
+.race-row--past {
+  .race-row__badge {
+    border-color: var(--line);
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .race-row__main strong,
+  .race-row__when {
+    color: var(--muted);
+  }
+}

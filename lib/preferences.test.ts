@@ -1,13 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  avatarColors,
-  persistAvatarColor,
-  persistAvatarIcon,
   persistDistanceUnit,
   persistPatchOffsets,
   persistTheme,
-  readAvatarColor,
-  readAvatarIcon,
   readPatchOffsets,
   readPreferredDistanceUnit,
   readPreferredTheme,
@@ -75,30 +70,6 @@ describe("theme preference", () => {
 
     prefersDark = false;
     expect(readPreferredTheme()).toBe("dark");
-  });
-});
-
-describe("avatar colour preference", () => {
-  it("defaults to the first palette colour", () => {
-    expect(readAvatarColor()).toBe(avatarColors[0]);
-  });
-
-  it("round-trips a valid palette colour", () => {
-    persistAvatarColor(avatarColors[2]);
-    expect(readAvatarColor()).toBe(avatarColors[2]);
-  });
-
-  it("ignores a colour outside the palette", () => {
-    persistAvatarColor("#123456");
-    expect(readAvatarColor()).toBe(avatarColors[0]);
-  });
-});
-
-describe("avatar icon preference", () => {
-  it("defaults to the initial and round-trips a saved icon", () => {
-    expect(readAvatarIcon()).toBe("initial");
-    persistAvatarIcon("bolt");
-    expect(readAvatarIcon()).toBe("bolt");
   });
 });
 

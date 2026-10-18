@@ -94,7 +94,7 @@ function maybeCleanupExpiredCounters(now: Date) {
     .catch(() => {});
 }
 
-export async function rateLimit(
+async function rateLimit(
   request: NextRequest,
   { key, limit, windowMs }: RateLimitOptions,
 ) {

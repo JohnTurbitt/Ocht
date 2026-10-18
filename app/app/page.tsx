@@ -5,8 +5,9 @@ import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "reac
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { AppLaunchSplash } from "@/components/AppLaunchSplash";
+import { SiteHeader } from "@/components/SiteHeader";
 import { AthleteArchetypeCard } from "@/components/AthleteArchetypeCard";
-import { AuthPanel, type AuthMode } from "@/components/AuthPanel";
+import { AuthPanel, type AuthRequest } from "@/components/AuthPanel";
 import { DemoModal } from "@/components/DemoModal";
 import { DevModeBadge } from "@/components/DevModeBadge";
 import { Hero } from "@/components/Hero";
@@ -18,8 +19,6 @@ import { RecordBadge } from "@/components/RecordBadge";
 import { RecordsBoard } from "@/components/RecordsBoard";
 import {
   persistShowHints,
-  readAvatarColor,
-  readAvatarIcon,
   readShowHints,
 } from "@/lib/preferences";
 import { OnboardingChecklist } from "@/components/OnboardingChecklist";
@@ -28,7 +27,9 @@ import { ResultsReveal } from "@/components/ResultsReveal";
 import { PatchPanel } from "@/components/PatchPanel";
 import { buildPatchCollection, patchForReport } from "@/lib/patches";
 import { buildTainProgress, chaptersSealedBy } from "@/lib/tain";
+import { DEFAULT_PATCH, readAvatarPatch, resolvePatch, type PatchConfig } from "@/lib/avatarPatch";
 import { TainMap } from "@/components/TainMap";
+import { TainLockedPreview } from "@/components/TainLockedPreview";
 import {
   RaceEvent,
   RaceEventDraft,
@@ -41,6 +42,7 @@ import { RaceLogbook } from "@/components/RaceLogbook";
 import { ReportPanel } from "@/components/ReportPanel";
 import { SplitForm } from "@/components/SplitForm";
 import { Toast, ToastMessage } from "@/components/Toast";
+import { CheckoutReturnDialog, type CheckoutReturnPhase } from "@/components/CheckoutReturnDialog";
 import { UpcomingEventsMenu } from "@/components/UpcomingEventsMenu";
 import {
   Level,
@@ -102,8 +104,9 @@ import type { DistanceUnit } from "@/lib/units";
 import { useReportGeneration } from "@/lib/hooks/useReportGeneration";
 import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
 import { analysisForReport } from "@/lib/progress";
+import { hasPremium } from "@/lib/premium";
 
-// Progress charts (Recharts) only matter on the Progress tab.
+// The progress charts only matter on the Progress tab, so they load on demand.
 const ProgressDashboard = dynamic(
   () => import("@/components/ProgressDashboard").then((mod) => mod.ProgressDashboard),
   { loading: () => <div className="chart-placeholder" aria-hidden="true" /> },
@@ -209,9 +212,8 @@ export default function Home() {
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>("km");
   const [showHints, setShowHints] = useState(true);
   const [hasGeneratedReportEver, setHasGeneratedReportEver] = useState(false);
-  const [avatarColor, setAvatarColor] = useState("#c8ff2e");
-  const [avatarIcon, setAvatarIcon] = useState("initial");
-  const [authModeParam, setAuthModeParam] = useState<AuthMode | null>(null);
+  const [avatarPatch, setAvatarPatch] = useState<PatchConfig>(DEFAULT_PATCH);
+  const [authRequest, setAuthRequest] = useState<AuthRequest | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [scrollTopBottom, setScrollTopBottom] = useState(22);
   const [savedReports, setSavedReports] = useState<SavedReport[]>([]);
@@ -225,6 +227,12 @@ export default function Home() {
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  // Coming back from Stripe: shown until the athlete moves on, not a toast.
+  const [customUpsellOpen, setCustomUpsellOpen] = useState(false);
+  const [checkoutReturn, setCheckoutReturn] = useState<{
+    phase: CheckoutReturnPhase;
+    returnTo: string | null;
+  } | null>(null);
   const [showSplash, setShowSplash] = useState(true);
   const openLatestOnLoadRef = useRef(false);
   const pendingDeleteRef = useRef<PendingDelete | null>(null);
@@ -237,7 +245,7 @@ export default function Home() {
       ? customStations
       : getRaceFormatStations(raceFormat);
 
-  const fullReportUnlocked = user?.subscription === "ACTIVE";
+  const fullReportUnlocked = hasPremium(user);
 
   const {
     generatingReport,
@@ -308,6 +316,17 @@ export default function Home() {
 
   const patchCollection = useMemo(() => buildPatchCollection(savedReports), [savedReports]);
   const tainProgress = useMemo(() => buildTainProgress(savedReports), [savedReports]);
+  // The stitched patch avatar: race-count letters follow the races logged, and
+  // gold thread only shows for Premium.
+  const avatar = useMemo(
+    () =>
+      resolvePatch(avatarPatch, {
+        name: user?.name || user?.email || "",
+        raceCount: savedReports.length,
+        premium: hasPremium(user),
+      }),
+    [avatarPatch, user, savedReports.length],
+  )
   // The latest chapter the report on screen sealed, for its share poster.
   const currentSealedChapter = chaptersSealedBy(tainProgress, currentReportId).at(-1) ?? null;
 
@@ -513,12 +532,7 @@ export default function Home() {
         feature: "custom_format",
         signed_in: Boolean(user),
       });
-      setToast({
-        id: Date.now(),
-        title: "Custom formats are paid",
-        message: "Unlock Ocht premium to build and save custom race formats.",
-        tone: "error",
-      });
+      setCustomUpsellOpen(true);
       return;
     }
 
@@ -584,7 +598,7 @@ export default function Home() {
 
           if (
             expectedPaidAccess === undefined ||
-            Boolean(syncedUser.subscription === "ACTIVE") === expectedPaidAccess
+            hasPremium(syncedUser) === expectedPaidAccess
           ) {
             return true;
           }
@@ -596,7 +610,7 @@ export default function Home() {
 
         if (
           expectedPaidAccess === undefined ||
-          Boolean(currentUser?.subscription === "ACTIVE") === expectedPaidAccess
+          hasPremium(currentUser) === expectedPaidAccess
         ) {
           return true;
         }
@@ -612,64 +626,50 @@ export default function Home() {
     return false;
   }
 
+  // Failures throw back to the auth dialog, which shows them beside the form;
+  // success plays the dialog's welcome orbit instead of a toast.
   async function handleLogin(input: AuthFormInput) {
-    try {
-      const authenticatedUser = await logIn(input);
+    const authenticatedUser = await logIn(input);
 
-      setUser(authenticatedUser);
-      setLevel(authenticatedUser.defaultLevel);
-      await refreshRemoteReports();
-      setToast({
-        id: Date.now(),
-        title: "Signed in",
-        message: "Your reports will now save to your account.",
-        tone: "success",
-      });
-      trackEvent("login_completed", {
-        premium: authenticatedUser.subscription === "ACTIVE",
-      });
-    } catch (error) {
-      setToast({
-        id: Date.now(),
-        title: "Sign in failed",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Ocht could not sign you in.",
-        tone: "error",
-      });
-    }
+    setUser(authenticatedUser);
+    setLevel(authenticatedUser.defaultLevel);
+    trackEvent("login_completed", {
+      premium: hasPremium(authenticatedUser),
+    });
+    await refreshReportsAfterAuth();
   }
 
   async function handleSignup(input: AuthFormInput) {
-    try {
-      const authenticatedUser = await signUp(input);
+    const authenticatedUser = await signUp(input);
 
-      setUser(authenticatedUser);
-      setLevel(authenticatedUser.defaultLevel);
+    setUser(authenticatedUser);
+    setLevel(authenticatedUser.defaultLevel);
+    trackEvent("signup_completed");
+    await refreshReportsAfterAuth();
+  }
+
+  // Signed in either way; a reports hiccup shouldn't read as a failed login.
+  async function refreshReportsAfterAuth() {
+    try {
       await refreshRemoteReports();
+    } catch {
       setToast({
         id: Date.now(),
-        title: "Account created",
-        message: "Your future reports will save to your Ocht account.",
-        tone: "success",
-      });
-      trackEvent("signup_completed");
-    } catch (error) {
-      setToast({
-        id: Date.now(),
-        title: "Account not created",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Ocht could not create this account.",
+        title: "Reports not loaded",
+        message: "You're signed in, but your saved reports didn't load. Refresh to try again.",
         tone: "error",
       });
     }
   }
 
-  async function handleStartCheckout() {
-    if (!user) {
+  function handleStartCheckout() {
+    return startCheckoutFlow(Boolean(user));
+  }
+
+  // `signedIn` comes from the caller: right after joining, `user` in this
+  // closure is still the signed-out value.
+  async function startCheckoutFlow(signedIn: boolean) {
+    if (!signedIn) {
       setToast({
         id: Date.now(),
         title: "Sign in required",
@@ -1022,8 +1022,7 @@ export default function Home() {
       setShowHints(false);
     }
 
-    setAvatarColor(readAvatarColor());
-    setAvatarIcon(readAvatarIcon());
+    setAvatarPatch(readAvatarPatch());
 
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get("tab");
@@ -1060,7 +1059,7 @@ export default function Home() {
     }
 
     if (authParam === "login" || authParam === "signup") {
-      setAuthModeParam(authParam);
+      setAuthRequest({ mode: authParam, intent: null, id: Date.now() });
     }
 
     if (sampleParam || authParam) {
@@ -1139,35 +1138,12 @@ export default function Home() {
       trackEvent("checkout_returned", {
         status: "success",
       });
-      setToast({
-        id: Date.now(),
-        title: "Checkout complete",
-        message: "Checking your paid access now.",
-        tone: "success",
-      });
+      setCheckoutReturn({ phase: "confirming", returnTo });
       void pollAccountStatus(true)
         .then((confirmed) => {
-          if (confirmed) {
-            setToast({
-              id: Date.now(),
-              title: "Premium unlocked",
-              message: "Your paid access is active.",
-              tone: "success",
-            });
-          } else {
-            setToast({
-              id: Date.now(),
-              title: "Still confirming your subscription",
-              message:
-                "Stripe is taking a bit longer than usual. Refresh in a moment if this doesn't update on its own.",
-              tone: "error",
-            });
-          }
+          setCheckoutReturn({ phase: confirmed ? "success" : "slow", returnTo });
         })
-        .finally(() => {
-          setBillingLoading(false);
-          goToReturnDestination();
-        });
+        .finally(() => setBillingLoading(false));
       window.history.replaceState({}, "", window.location.pathname);
     }
 
@@ -1175,14 +1151,8 @@ export default function Home() {
       trackEvent("checkout_returned", {
         status: "cancelled",
       });
-      setToast({
-        id: Date.now(),
-        title: "Checkout cancelled",
-        message: "Your report is unchanged.",
-        tone: "error",
-      });
+      setCheckoutReturn({ phase: "cancelled", returnTo });
       window.history.replaceState({}, "", window.location.pathname);
-      goToReturnDestination();
     }
 
     if (checkoutStatus === "billing") {
@@ -1336,71 +1306,27 @@ export default function Home() {
 
 
   return (
-    <main>
-      <header className="site-header">
-        <Link className="site-header__brand" href="/">
-          <OchtShield className="site-header__shield" size={26} />
-          <span className="site-header__wordmark">
-            ocht<em>.</em>
-          </span>
-          <span className="sr-only"> home</span>
-        </Link>
-        <nav className="site-header__nav" aria-label="Race calendar and guides">
-          <UpcomingEventsMenu />
-          <Link className="site-header__nav-link" href="/what-is-hyrox">
-            HYROX
-          </Link>
-          <Link className="site-header__nav-link" href="/what-is-tryka">
-            TRYKA
-          </Link>
-          <Link className="site-header__nav-link" href="/hyrox-pacing-calculator">
-            Pacing calculator
-          </Link>
-        </nav>
-        <div className="site-header__actions">
-          {process.env.NODE_ENV !== "production" && <DevModeBadge />}
-          <AuthPanel
-            user={user}
-            loading={authLoading || reportsLoading}
-            distanceUnit={distanceUnit}
-            onDistanceUnitChange={setDistanceUnit}
-            avatarColor={avatarColor}
-            avatarIcon={avatarIcon}
-            onLogin={handleLogin}
-            onSignup={handleSignup}
-            initialMode={authModeParam}
-          />
-        </div>
-      </header>
-
-      {/* Wait for the session so returning athletes never see the hero flash and collapse. */}
-      {!authLoading && activeTab === "new" && !(isExperiencedUser && savedReports[0]) ? (
-        <Hero
-          showHints={showHints}
-          onAnalyse={handleCreateOnboardingReport}
-          onLoadSample={() =>
-            applyReportPreset(sampleReportPreset)
-          }
-          onShowHintsChange={(show) => {
-            setShowHints(show);
-            persistShowHints(show);
-          }}
-        />
-      ) : null}
-
-      {!authLoading && user && !onboardingDismissed ? (
-        <OnboardingChecklist
-          user={user}
-          savedReportCount={savedReports.length}
-          billingLoading={billingLoading}
-          onCreateReport={handleCreateOnboardingReport}
-          onResendVerification={handleResendVerification}
-          onStartCheckout={handleStartCheckout}
-          onDismiss={dismissOnboarding}
-        />
-      ) : null}
-
-      <section className="workspace">
+    <>
+      {process.env.NODE_ENV !== "production" && <DevModeBadge />}
+      <SiteHeader
+        brandHref="/app"
+        actions={
+          <>
+            <UpcomingEventsMenu />
+            <AuthPanel
+              user={user}
+              loading={authLoading || reportsLoading}
+              distanceUnit={distanceUnit}
+              onDistanceUnitChange={setDistanceUnit}
+              avatar={avatar}
+              onLogin={handleLogin}
+              onSignup={handleSignup}
+              authRequest={authRequest}
+              onStartTrial={() => startCheckoutFlow(true)}
+            />
+          </>
+        }
+      >
         <nav className="tab-bar" aria-label="Report navigation">
           <button
             className={activeTab === "new" ? "tab-bar__tab is-active" : "tab-bar__tab"}
@@ -1526,6 +1452,49 @@ export default function Home() {
             <span className="tab-bar__label">Records</span>
           </button>
         </nav>
+      </SiteHeader>
+    <main id="main-content">
+
+      {/* Wait for the session so returning athletes never see the hero flash and collapse. */}
+      {!authLoading && activeTab === "new" && !(isExperiencedUser && savedReports[0]) ? (
+        <Hero
+          showHints={showHints}
+          onAnalyse={handleCreateOnboardingReport}
+          onLoadSample={() =>
+            applyReportPreset(sampleReportPreset)
+          }
+          onShowHintsChange={(show) => {
+            setShowHints(show);
+            persistShowHints(show);
+          }}
+        />
+      ) : null}
+
+      {user?.subscription === "PAST_DUE" ? (
+        <section className="past-due-banner" role="status" aria-labelledby="past-due-title">
+          <div>
+            <strong id="past-due-title">Your last Premium payment didn&apos;t go through</strong>
+            <p>Update your card to keep your race plan and gold thread. Nothing is lost while you sort it.</p>
+          </div>
+          <a className="btn btn--cut btn--sm past-due-banner__cta" href="/settings?section=billing">
+            Update payment
+          </a>
+        </section>
+      ) : null}
+
+      {!authLoading && user && !onboardingDismissed ? (
+        <OnboardingChecklist
+          user={user}
+          savedReportCount={savedReports.length}
+          billingLoading={billingLoading}
+          onCreateReport={handleCreateOnboardingReport}
+          onResendVerification={handleResendVerification}
+          onStartCheckout={handleStartCheckout}
+          onDismiss={dismissOnboarding}
+        />
+      ) : null}
+
+      <section className="workspace">
 
         {activeTab === "new" ? (
           <>
@@ -1561,6 +1530,16 @@ export default function Home() {
                 customTemplates={customTemplates}
                 onRaceFormatChange={applyRaceFormat}
                 onCustomFormatClick={activateCustomFormat}
+                showCustomUpsell={customUpsellOpen && !fullReportUnlocked}
+                onUnlockCustom={() => {
+                  setCustomUpsellOpen(false);
+                  if (user) {
+                    void handleStartCheckout();
+                  } else {
+                    setAuthRequest({ mode: "signup", intent: "checkout", id: Date.now() });
+                  }
+                }}
+                onDismissCustomUpsell={() => setCustomUpsellOpen(false)}
                 onAddRun={addRunSplit}
                 onRemoveRun={removeRunSplit}
                 onAddCustomStation={addCustomStation}
@@ -1639,15 +1618,17 @@ export default function Home() {
                   analysis={activeAnalysis}
                   distanceUnit={distanceUnit}
                   athleteName={user?.name ?? ""}
-                  avatarColor={avatarColor}
-                  avatarIcon={avatarIcon}
+                  avatar={avatar}
                   hasGeneratedReport={Boolean(analysis)}
                   fullReportUnlocked={fullReportUnlocked}
-                  canStartCheckout={Boolean(user) && !fullReportUnlocked}
+                  signedIn={Boolean(user)}
                   billingLoading={billingLoading}
                   showHints={showHints}
                   savedReports={savedReports}
                   onStartCheckout={handleStartCheckout}
+                  onJoinThenUnlock={() =>
+                    setAuthRequest({ mode: "signup", intent: "checkout", id: Date.now() })
+                  }
                   trainingContext={trainingContext}
                   patchCollection={patchCollection}
                   currentPatch={patchForReport(patchCollection, currentReportId)}
@@ -1709,10 +1690,23 @@ export default function Home() {
                   onClick={() => setRecordsView(view)}
                 >
                   {label}
+                  {view === "tain" && !fullReportUnlocked ? (
+                    <span className="records-view__premium">Premium</span>
+                  ) : null}
                 </button>
               ))}
             </nav>
-            {recordsView === "tain" ? (
+            {recordsView === "tain" && !fullReportUnlocked ? (
+              <TainLockedPreview
+                progress={tainProgress}
+                signedIn={Boolean(user)}
+                billingLoading={billingLoading}
+                onStartTrial={() => void handleStartCheckout()}
+                onJoinThenUnlock={() =>
+                  setAuthRequest({ mode: "signup", intent: "checkout", id: Date.now() })
+                }
+              />
+            ) : recordsView === "tain" ? (
               <TainMap
                 progress={tainProgress}
                 describeRace={describeRace}
@@ -1826,6 +1820,12 @@ export default function Home() {
           isNewPB={revealIsPb}
           patch={revealPatch}
           chapters={revealChapters}
+          tainLocked={!fullReportUnlocked}
+          onUnlockTain={() => {
+            setShowResultsReveal(false);
+            setRecordsView("tain");
+            selectTab("records");
+          }}
           onViewMap={() => {
             setShowResultsReveal(false);
             setRecordsView("tain");
@@ -1895,6 +1895,37 @@ export default function Home() {
         />
       ) : null}
 
+      {checkoutReturn ? (
+        <CheckoutReturnDialog
+          phase={checkoutReturn.phase}
+          athleteName={user?.name ?? ""}
+          raceCount={patchCollection.patches.length}
+          returnLabel={checkoutReturn.returnTo?.startsWith("/settings") ? "Settings" : null}
+          onContinue={() => {
+            const destination = checkoutReturn.returnTo;
+            setCheckoutReturn(null);
+            if (destination) {
+              window.location.href = destination;
+            } else {
+              document.getElementById("report-plan")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          }}
+          onCheckAgain={() => {
+            const destination = checkoutReturn.returnTo;
+            setCheckoutReturn({ phase: "confirming", returnTo: destination });
+            void pollAccountStatus(true)
+              .then((confirmed) =>
+                setCheckoutReturn({ phase: confirmed ? "success" : "slow", returnTo: destination }),
+              )
+              .finally(() => setBillingLoading(false));
+          }}
+          onClose={() => {
+            const destination = checkoutReturn.returnTo;
+            setCheckoutReturn(null);
+            if (destination) window.location.href = destination;
+          }}
+        />
+      ) : null}
       <Toast toast={toast} onDismiss={() => setToast(null)} />
       {demoOpen ? (
         <DemoModal
@@ -1927,6 +1958,7 @@ export default function Home() {
         );
       })()}
     </main>
+    </>
   );
 }
 

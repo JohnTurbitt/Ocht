@@ -1,0 +1,177 @@
+// The Ocht orbit (components/OchtOrbit.tsx): the 8 shield inside a turning
+// octagon whose corners light in sequence. One mark everywhere: the launch
+// splash, header logo, log in / join, and the report loader. Only size changes.
+
+.ocht-orbit {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--ink);
+}
+
+.ocht-orbit__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  // The corner dots sit on the box edge; let them draw past it.
+  overflow: visible;
+}
+
+.ocht-orbit__line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.ocht-orbit__dot {
+  fill: var(--line);
+  animation: orbit-chase 1.6s ease-in-out infinite;
+}
+
+.ocht-orbit__pulse {
+  position: absolute;
+  inset: 15%;
+  border: 1px solid color-mix(in srgb, var(--lime) 45%, transparent);
+  border-radius: 50%;
+  animation: orbit-pulse 2.4s ease-out infinite;
+}
+
+.ocht-orbit__shield {
+  position: relative;
+  width: 34%;
+  height: auto;
+  animation: orbit-shield-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ocht-orbit__body {
+  // Always brand lime: this is the logo mark (see .loader-shield-body).
+  fill: #c8ff2e;
+}
+
+.ocht-orbit__glyph {
+  fill: #0b120f;
+}
+
+.ocht-orbit--loop .ocht-orbit__ring {
+  animation: orbit-spin 9s linear infinite;
+}
+
+// The header logo is driven from JS; it hints the browser to keep it cheap.
+.ocht-orbit:not(.ocht-orbit--loop) .ocht-orbit__ring {
+  will-change: transform;
+}
+
+// At rest every corner is lit and the pulse is gone: a finished logo.
+.ocht-orbit.is-resting {
+  .ocht-orbit__dot {
+    fill: var(--lime);
+    animation: none;
+  }
+
+  .ocht-orbit__pulse {
+    opacity: 0;
+    animation: none;
+  }
+}
+
+// Inline (buttons, status rows): drawn in the surrounding text colour, so it
+// reads on lime and dark buttons alike; the shield drops its 8 at this size.
+.ocht-orbit--inline {
+  color: inherit;
+
+  .ocht-orbit__line {
+    stroke: currentColor;
+    opacity: 0.35;
+  }
+
+  .ocht-orbit__dot {
+    fill: currentColor;
+    animation-name: orbit-chase-ink;
+  }
+
+  .ocht-orbit__body {
+    fill: currentColor;
+  }
+
+  .ocht-orbit__shield {
+    width: 42%;
+    animation: none;
+  }
+}
+
+@keyframes orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-chase {
+  0%,
+  100% {
+    fill: var(--line);
+  }
+
+  12%,
+  35% {
+    fill: var(--lime);
+  }
+}
+
+@keyframes orbit-chase-ink {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+
+  12%,
+  35% {
+    opacity: 1;
+  }
+}
+
+@keyframes orbit-pulse {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.7);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes orbit-shield-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(-10deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ocht-orbit__ring,
+  .ocht-orbit__dot,
+  .ocht-orbit__pulse,
+  .ocht-orbit__shield {
+    animation: none !important;
+  }
+
+  .ocht-orbit__dot {
+    fill: var(--lime);
+  }
+
+  .ocht-orbit--inline .ocht-orbit__dot {
+    fill: currentColor;
+  }
+
+  .ocht-orbit__pulse {
+    opacity: 0;
+  }
+}

@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { LiveConfirmModal } from "./LiveConfirmModal";
 import { StationProgressOctagon } from "./StationProgressOctagon";
-import { Level } from "@/lib/analysis";
+import { Level, formatTime } from "@/lib/analysis";
 import {
   LiveSessionDraft,
   LiveSessionFormat,
@@ -33,23 +33,6 @@ type LiveSessionTrackerProps = {
     officialFinishTime: string;
   }) => void;
 };
-
-function formatSegmentTime(seconds: number) {
-  const rounded = Math.max(0, Math.round(seconds));
-  const minutes = Math.floor(rounded / 60);
-  const secs = rounded % 60;
-  return `${minutes}:${String(secs).padStart(2, "0")}`;
-}
-
-function formatRaceTime(seconds: number) {
-  const rounded = Math.max(0, Math.round(seconds));
-  const hours = Math.floor(rounded / 3600);
-  const minutes = Math.floor((rounded % 3600) / 60);
-  const secs = String(rounded % 60).padStart(2, "0");
-  return hours > 0
-    ? `${hours}:${String(minutes).padStart(2, "0")}:${secs}`
-    : `${minutes}:${secs}`;
-}
 
 function secondsSince(iso: string, nowMs: number = Date.now()): number {
   const start = Date.parse(iso);
@@ -204,8 +187,8 @@ export function LiveSessionTracker({
     const nextSegment = sequence[nextDraft.segments.length];
     announce(
       nextSegment
-        ? `${currentSegment.label} done in ${formatSegmentTime(seconds)}. Next: ${nextSegment.label}.`
-        : `${currentSegment.label} done in ${formatSegmentTime(seconds)}. Session complete.`,
+        ? `${currentSegment.label} done in ${formatTime(seconds)}. Next: ${nextSegment.label}.`
+        : `${currentSegment.label} done in ${formatTime(seconds)}. Session complete.`,
     );
 
     if (isSessionComplete(nextDraft)) {
@@ -261,7 +244,7 @@ export function LiveSessionTracker({
 
     const reopened = sequence[nextDraft.segments.length];
     announce(
-      `Lap removed. ${reopened?.label ?? "Segment"} back to ${formatSegmentTime(resumedSeconds)}.`,
+      `Lap removed. ${reopened?.label ?? "Segment"} back to ${formatTime(resumedSeconds)}.`,
     );
   }
 
@@ -339,13 +322,13 @@ export function LiveSessionTracker({
               {justFinished ? "Nice work." : (currentSegment?.label ?? "")}
             </h1>
             <p className="live-session-tracker__timer">
-              {formatSegmentTime(elapsedOnCurrent)}
+              {formatTime(elapsedOnCurrent)}
             </p>
             <p className="live-session-tracker__timer-label">
               Elapsed on this segment
             </p>
             <p className="live-session-tracker__race-clock">
-              <span>Race {formatRaceTime(raceElapsed)}</span>
+              <span>Race {formatTime(raceElapsed)}</span>
               {targetTime ? <span>Target {targetTime}</span> : null}
             </p>
             <p className="live-session-tracker__status" role="status">
@@ -409,7 +392,7 @@ export function LiveSessionTracker({
               key={`${segment.key}-${index}`}
             >
               <span>{sequence[index]?.label ?? segment.key}</span>
-              <span>{formatSegmentTime(segment.seconds)}</span>
+              <span>{formatTime(segment.seconds)}</span>
             </div>
           ))}
         </SplitsDrawer>

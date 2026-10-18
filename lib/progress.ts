@@ -60,7 +60,7 @@ export function groupKeyForReport(report: SavedReport): string {
   return `custom:${report.runs.length}:${signature}`;
 }
 
-export function groupLabelForReport(report: SavedReport): string {
+function groupLabelForReport(report: SavedReport): string {
   const format = reportFormat(report);
 
   if (format !== "custom") {

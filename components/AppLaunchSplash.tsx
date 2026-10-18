@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { OchtOrbit } from "./OchtOrbit";
 
 type AppLaunchSplashProps = {
   ready: boolean;
@@ -61,33 +62,7 @@ export function AppLaunchSplash({ ready, onDone, score, tierLabel }: AppLaunchSp
       aria-label="Loading Ocht"
     >
       <div className="app-splash__logo">
-        <span className="app-splash__ring" aria-hidden="true" />
-        <span className="app-splash__ring" aria-hidden="true" />
-        <span className="app-splash__ring" aria-hidden="true" />
-        <svg
-          className="app-splash__shield"
-          width="72"
-          height="88"
-          viewBox="0 0 64 78"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            className="loader-shield-body"
-            d="M32 2L62 16V44C62 60 32 76 32 76C32 76 2 60 2 44V16L32 2Z"
-          />
-          <text
-            className="loader-shield-glyph"
-            x="32"
-            y="56"
-            textAnchor="middle"
-            fontFamily="var(--font-display), sans-serif"
-            fontWeight="900"
-            fontSize="46"
-          >
-            8
-          </text>
-        </svg>
+        <OchtOrbit size={200} />
       </div>
 
       <div className="app-splash__wordmark">

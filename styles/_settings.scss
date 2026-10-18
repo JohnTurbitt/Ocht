@@ -275,14 +275,6 @@
   font-size: 0.85rem;
 }
 
-// Inline buttons inside rows: undo the global full-width button.
-.settings-row__control .button-secondary,
-.settings-plan-card .button-secondary {
-  width: auto;
-  margin: 0;
-  text-decoration: none;
-}
-
 .settings-actions {
   display: flex;
   align-items: center;
@@ -511,35 +503,6 @@
   }
 }
 
-/* ── PB trophy badge ── */
-.pb-trophy-badge {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.pb-trophy-badge__dots {
-  /* Rotate around the SVG viewport centre — no vibration */
-  transform-box: view-box;
-  transform-origin: 50% 50%;
-  animation: loader-spin 6s linear infinite;
-}
-
-.pb-trophy-badge__icon {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  display: block;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pb-trophy-badge__dots { animation: none; }
-}
-
 /* ── Archetype popup modal ── */
 .pb-archetype-modal {
   position: fixed;
@@ -589,7 +552,6 @@
   from { transform: translateY(12px); opacity: 0; }
   to   { transform: translateY(0);    opacity: 1; }
 }
-
 
 .pb-archetype-modal__header {
   display: flex;
@@ -862,43 +824,6 @@
   color: var(--ink);
 }
 
-.appearance-studio .avatar-icons {
-  gap: 8px;
-}
-
-.appearance-studio .avatar-icon {
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  border: none;
-  border-radius: 999px;
-  color: var(--badge-ink);
-  box-shadow: 0 0 0 1px var(--line);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.appearance-studio .avatar-icon .avatar-mark {
-  width: 22px;
-  height: 22px;
-}
-
-.appearance-studio .avatar-icon:hover {
-  transform: translateY(-1px);
-}
-
-.appearance-studio .avatar-icon.is-active {
-  color: var(--badge-ink);
-  box-shadow:
-    0 0 0 2px var(--panel),
-    0 0 0 4px var(--ink);
-}
-
-.appearance-studio .avatar-swatch {
-  width: 30px;
-  height: 30px;
-  min-height: 30px;
-}
-
 // Live preview rail
 .appearance-preview {
   display: grid;
@@ -967,8 +892,6 @@
 .appearance-preview__avatar.auth-panel__avatar {
   width: 56px;
   height: 56px;
-  font-size: 1.3rem;
-  transition: background-color 0.3s ease;
 }
 
 .appearance-preview__cockpit {
@@ -1076,8 +999,260 @@
 
 @media (prefers-reduced-motion: reduce) {
   .theme-tile,
-  .unit-tile,
-  .appearance-studio .avatar-icon {
+  .unit-tile {
     transition: none;
+  }
+}
+
+// ── Settings › Avatar: the stitched patch editor (components/PatchEditor.tsx) ──
+.patch-editor {
+  display: grid;
+  gap: 20px;
+  padding: 18px 0 4px;
+}
+
+.patch-editor__preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 3%, transparent) 0 1px, transparent 1px 4px),
+    var(--field);
+
+  p {
+    flex: 1 1 220px;
+    max-width: 44ch;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+}
+
+.patch-editor__sizes {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.patch-editor__group {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+
+  legend {
+    margin-bottom: 10px;
+    padding: 0;
+    color: var(--ink);
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+  }
+}
+
+.patch-editor__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 28px;
+
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.patch-editor__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.patch-editor__chips--stack {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.patch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  padding: 0 14px 0 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+
+  &.is-active {
+    border-color: var(--lime);
+    box-shadow: inset 0 0 0 1px var(--lime);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 2px;
+  }
+}
+
+.patch-chip__twill {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.12) 0 2px, transparent 2px 4px);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.patch-chip__thread,
+.patch-chip__edge {
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  // A hairline keeps black thread and edges visible on the dark theme.
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.patch-chip__thread {
+  border: 3px dashed;
+}
+
+.patch-chip__edge {
+  border: 5px solid;
+}
+
+.patch-chip__tag {
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: #e8b04a;
+  color: #2a1a00;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.patch-chip__value {
+  color: var(--lime);
+  font-family: var(--font-mono), monospace;
+}
+
+.patch-editor__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.patch-editor__link {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--lime);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.patch-editor__emblems {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+}
+
+.patch-emblem {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 4px 8px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+
+  &.is-active {
+    border-color: var(--lime);
+    background: var(--field);
+    color: var(--ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 2px;
+  }
+}
+
+.patch-editor__custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  padding: 0 4px 0 14px;
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 700;
+
+  &.is-active {
+    border-color: var(--lime);
+  }
+
+  input {
+    width: 66px;
+    min-height: 32px;
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 10px;
+    background: var(--field);
+    color: var(--ink);
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    font-size: 1.05rem;
+    font-weight: 900;
+    text-transform: uppercase;
   }
 }

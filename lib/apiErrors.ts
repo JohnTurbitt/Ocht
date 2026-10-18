@@ -28,7 +28,7 @@ function readNumberProperty(value: unknown, key: string) {
   return typeof property === "number" ? property : undefined;
 }
 
-export function apiError(errors: string[], options: ApiErrorOptions = {}) {
+function apiError(errors: string[], options: ApiErrorOptions = {}) {
   return NextResponse.json(
     { errors },
     { status: options.status ?? 500 },
