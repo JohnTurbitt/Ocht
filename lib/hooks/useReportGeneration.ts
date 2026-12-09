@@ -13,6 +13,9 @@ import { AuthUser, saveRemoteReport } from "@/lib/apiClient";
 import { SavedReport, saveReports } from "@/lib/reportStorage";
 import { groupKeyForReport, isNewPersonalBest } from "@/lib/progress";
 import { TrainingContext, hasTrainingContext } from "@/lib/trainingContext";
+import type { RaceEvent } from "@/lib/raceEvent";
+import { buildPatchCollection, patchForReport, type Patch } from "@/lib/patches";
+import { buildTainProgress, chaptersSealedBy, type Chapter } from "@/lib/tain";
 import { trackEvent } from "@/lib/analytics";
 import type { ToastMessage } from "@/components/Toast";
 
@@ -26,6 +29,8 @@ export type GenerateReportInput = {
   raceFormat: RaceFormat;
   officialFinishTime: string;
   trainingContext: TrainingContext;
+  // Live sessions don't ask, so they never stitch a patch.
+  raceEvent?: RaceEvent | null;
 };
 
 export type UseReportGenerationOptions = {
@@ -38,7 +43,7 @@ export type UseReportGenerationOptions = {
   // for page-specific side effects (e.g. switching tabs). Not called on
   // the remote-save-failure path (the report still shows, but nothing
   // page-specific about "success" happened).
-  onSaved?: () => void;
+  onSaved?: (report: SavedReport) => void;
   // Called after the async work finishes, on BOTH the success and the
   // remote-save-failure path — for page-specific cleanup that should
   // happen regardless of outcome (e.g. clearing validation-error state,
@@ -59,6 +64,10 @@ export function useReportGeneration({
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [showResultsReveal, setShowResultsReveal] = useState(false);
   const [revealIsPb, setRevealIsPb] = useState(false);
+  // The patch this report stitched, when it was an official race.
+  const [revealPatch, setRevealPatch] = useState<Patch | null>(null);
+  // Táin chapters this report sealed, for the "chapter sealed" moment.
+  const [revealChapters, setRevealChapters] = useState<Chapter[]>([]);
 
   async function generateAndSaveReport(input: GenerateReportInput) {
     const {
@@ -71,6 +80,7 @@ export function useReportGeneration({
       raceFormat,
       officialFinishTime,
       trainingContext,
+      raceEvent,
     } = input;
 
     setGeneratingReport(true);
@@ -89,6 +99,7 @@ export function useReportGeneration({
       stationDefinitions,
       raceFormat,
       officialFinishTime,
+      raceEvent?.division ?? "open",
     );
     const savedReport: SavedReport = {
       id: crypto.randomUUID(),
@@ -105,6 +116,7 @@ export function useReportGeneration({
       trainingContext: hasTrainingContext(trainingContext)
         ? trainingContext
         : undefined,
+      raceEvent: raceEvent ?? undefined,
       finishSeconds: generatedAnalysis.finishSeconds,
       predictedTargetSeconds: generatedAnalysis.predictedTargetSeconds,
       topLeakLabel: generatedAnalysis.topLeaks[0]?.label ?? "",
@@ -125,6 +137,8 @@ export function useReportGeneration({
           trainingContext: hasTrainingContext(trainingContext)
             ? trainingContext
             : undefined,
+          raceEvent: raceEvent ?? undefined,
+          officialFinishTime: officialFinishTime || undefined,
         });
 
         nextReports = [remoteReport, ...savedReports];
@@ -158,6 +172,10 @@ export function useReportGeneration({
         groupKeyForReport(savedReport),
       ),
     );
+    setRevealPatch(
+      patchForReport(buildPatchCollection(nextReports), nextReports[0].id),
+    );
+    setRevealChapters(chaptersSealedBy(buildTainProgress(nextReports), nextReports[0].id));
     setShowResultsReveal(true);
     setSavedReports(nextReports);
     trackEvent("report_generated", {
@@ -168,7 +186,7 @@ export function useReportGeneration({
       run_count: runs.length,
       station_count: stationDefinitions.length,
     });
-    onSaved?.();
+    onSaved?.(nextReports[0]);
     onSettled?.();
   }
 
@@ -179,6 +197,8 @@ export function useReportGeneration({
     showResultsReveal,
     setShowResultsReveal,
     revealIsPb,
+    revealPatch,
+    revealChapters,
     generateAndSaveReport,
   };
 }

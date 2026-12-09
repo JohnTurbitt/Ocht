@@ -4,6 +4,7 @@ import { logServerError } from "@/lib/logging";
 import { prisma } from "@/lib/prisma";
 import { encryptToken } from "@/lib/stravaTokens";
 import { syncStravaProfile } from "@/lib/stravaSyncService";
+import { getAppUrl } from "@/lib/appUrl";
 
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser(request);
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ errors: ["Invalid OAuth state."] }, { status: 400 });
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const appUrl = getAppUrl(request);
 
   const clearState = (res: NextResponse) => {
     res.cookies.set("strava_oauth_state", "", { maxAge: 0, path: "/" });

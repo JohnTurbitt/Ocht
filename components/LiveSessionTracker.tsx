@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { LiveConfirmModal } from "./LiveConfirmModal";
 import { StationProgressOctagon } from "./StationProgressOctagon";
-import { Level } from "@/lib/analysis";
+import { Level, formatTime } from "@/lib/analysis";
 import {
   LiveSessionDraft,
   LiveSessionFormat,
@@ -17,6 +17,7 @@ import {
   undoLastLap,
 } from "@/lib/liveSession";
 import { StationKey } from "@/lib/analysis";
+import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
 import { maskTimeInput, normalizeTimeInput } from "@/lib/validation";
 import { releaseWakeLock, requestWakeLock } from "@/lib/wakeLock";
 
@@ -33,11 +34,17 @@ type LiveSessionTrackerProps = {
   }) => void;
 };
 
-function formatSegmentTime(seconds: number) {
-  const rounded = Math.max(0, Math.round(seconds));
-  const minutes = Math.floor(rounded / 60);
-  const secs = rounded % 60;
-  return `${minutes}:${String(secs).padStart(2, "0")}`;
+function secondsSince(iso: string, nowMs: number = Date.now()): number {
+  const start = Date.parse(iso);
+  return Number.isNaN(start) ? 0 : Math.max(0, (nowMs - start) / 1000);
+}
+
+// A short buzz confirms a lap without the athlete looking down. Unsupported
+// on iOS Safari, where it is a silent no-op.
+function vibrate(pattern: number | number[]) {
+  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+    navigator.vibrate(pattern);
+  }
 }
 
 // The current (not-yet-tapped) segment's start time, resolved from the
@@ -72,11 +79,23 @@ export function LiveSessionTracker({
   const [stage, setStage] = useState<"tapping" | "beat" | "finishTime">(() =>
     initialDraft && isSessionComplete(initialDraft) ? "finishTime" : "tapping",
   );
+  const [raceElapsed, setRaceElapsed] = useState(() => secondsSince(draft.startedAt));
   const [officialFinishTime, setOfficialFinishTime] = useState("");
   const [splitsOpen, setSplitsOpen] = useState(false);
   const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  // One-line confirmation after a lap or undo. Rendered in a role="status"
+  // region so screen readers hear each lap, and sighted athletes get proof
+  // the tap registered without looking away for long.
+  const [statusMessage, setStatusMessage] = useState("");
+  const statusTimerRef = useRef<number | null>(null);
   const justFinished = stage !== "tapping";
   const segmentStartRef = useRef<number>(resolveSegmentStart(initialDraft));
+  // Whole-race clock anchors on the draft's startedAt so it survives remounts;
+  // it freezes once the last lap lands.
+  const draftStartRef = useRef<string>(draft.startedAt);
+  const justFinishedRef = useRef(false);
+  justFinishedRef.current = justFinished;
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
 
   const sequence = buildSegmentSequence(raceFormat);
@@ -126,10 +145,30 @@ export function LiveSessionTracker({
   useEffect(() => {
     const interval = window.setInterval(() => {
       setElapsedOnCurrent(Math.round((Date.now() - segmentStartRef.current) / 1000));
+      if (!justFinishedRef.current) {
+        setRaceElapsed(secondsSince(draftStartRef.current));
+      }
     }, 1000);
 
     return () => window.clearInterval(interval);
   }, [currentIndex]);
+
+  useEffect(
+    () => () => {
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  function announce(message: string) {
+    setStatusMessage(message);
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    statusTimerRef.current = window.setTimeout(() => setStatusMessage(""), 4000);
+  }
 
   function handleTap() {
     if (!currentSegment) {
@@ -138,13 +177,22 @@ export function LiveSessionTracker({
 
     const nowMs = Date.now();
     const seconds = (nowMs - segmentStartRef.current) / 1000;
+    vibrate(15);
     const nextDraft = recordLap(draft, seconds, new Date(nowMs).toISOString());
     setDraft(nextDraft);
     saveDraft(nextDraft);
     segmentStartRef.current = nowMs;
     setElapsedOnCurrent(0);
 
+    const nextSegment = sequence[nextDraft.segments.length];
+    announce(
+      nextSegment
+        ? `${currentSegment.label} done in ${formatTime(seconds)}. Next: ${nextSegment.label}.`
+        : `${currentSegment.label} done in ${formatTime(seconds)}. Session complete.`,
+    );
+
     if (isSessionComplete(nextDraft)) {
+      setRaceElapsed(secondsSince(draftStartRef.current, nowMs));
       setStage("beat");
       window.setTimeout(() => {
         setStage("finishTime");
@@ -155,6 +203,16 @@ export function LiveSessionTracker({
   function handleFinishTimeSubmit() {
     clearDraft();
     onFinish({ ...draftToReportInputs(draft), officialFinishTime });
+  }
+
+  // Leaving keeps the draft (Record offers to resume it), so only ask when
+  // there is actual progress an accidental tap could walk away from.
+  function handleExit() {
+    if (draft.segments.length === 0) {
+      onExit();
+      return;
+    }
+    setExitConfirmOpen(true);
   }
 
   function handleStop() {
@@ -174,10 +232,20 @@ export function LiveSessionTracker({
 
     const nowMs = Date.now();
     const nextDraft = undoLastLap(draft, new Date(nowMs).toISOString());
+    // The reopened segment keeps the time already run on it — resume its
+    // clock from when it really started, not from the moment of the undo.
+    const reopenedStart = resolveSegmentStart(nextDraft);
+    vibrate([10, 60, 10]);
+    const resumedSeconds = Math.max(0, Math.round((nowMs - reopenedStart) / 1000));
     setDraft(nextDraft);
     saveDraft(nextDraft);
-    segmentStartRef.current = nowMs;
-    setElapsedOnCurrent(0);
+    segmentStartRef.current = reopenedStart;
+    setElapsedOnCurrent(resumedSeconds);
+
+    const reopened = sequence[nextDraft.segments.length];
+    announce(
+      `Lap removed. ${reopened?.label ?? "Segment"} back to ${formatTime(resumedSeconds)}.`,
+    );
   }
 
   return (
@@ -186,8 +254,8 @@ export function LiveSessionTracker({
         <button
           type="button"
           className="live-page__exit"
-          onClick={onExit}
-          aria-label="Exit session"
+          onClick={handleExit}
+          aria-label="Leave session"
         >
           {stage === "finishTime" ? "✕" : "‹"}
         </button>
@@ -196,7 +264,17 @@ export function LiveSessionTracker({
             ? "FINISHED"
             : `STATION ${Math.min(doneStationCount + (currentIsStation ? 1 : 0), 8)}/8 · SEG ${currentIndex + 1}/16`}
         </span>
-        <span className="live-page__topbar-spacer" aria-hidden="true" />
+        {!justFinished ? (
+          <button
+            type="button"
+            className="live-page__stop"
+            onClick={handleStop}
+          >
+            End
+          </button>
+        ) : (
+          <span className="live-page__topbar-spacer" aria-hidden="true" />
+        )}
       </div>
 
       {stage === "finishTime" ? (
@@ -244,10 +322,17 @@ export function LiveSessionTracker({
               {justFinished ? "Nice work." : (currentSegment?.label ?? "")}
             </h1>
             <p className="live-session-tracker__timer">
-              {formatSegmentTime(elapsedOnCurrent)}
+              {formatTime(elapsedOnCurrent)}
             </p>
             <p className="live-session-tracker__timer-label">
               Elapsed on this segment
+            </p>
+            <p className="live-session-tracker__race-clock">
+              <span>Race {formatTime(raceElapsed)}</span>
+              {targetTime ? <span>Target {targetTime}</span> : null}
+            </p>
+            <p className="live-session-tracker__status" role="status">
+              {statusMessage}
             </p>
           </div>
 
@@ -269,7 +354,14 @@ export function LiveSessionTracker({
               onClick={handleTap}
               disabled={justFinished || !currentSegment}
             >
-              <span className="live-session-tracker__tap-label">TAP TO LAP</span>
+              <span className="live-session-tracker__tap-label">
+                {currentSegment ? `Finish ${currentSegment.label}` : "Finished"}
+              </span>
+              {sequence[currentIndex + 1] && !justFinished ? (
+                <span className="live-session-tracker__tap-next">
+                  Next: {sequence[currentIndex + 1].label}
+                </span>
+              ) : null}
             </button>
 
             <button
@@ -280,16 +372,6 @@ export function LiveSessionTracker({
             >
               Undo last lap
             </button>
-
-            {!justFinished ? (
-              <button
-                type="button"
-                className="live-session-tracker__stop"
-                onClick={handleStop}
-              >
-                Stop session
-              </button>
-            ) : null}
           </div>
         </>
       )}
@@ -303,45 +385,84 @@ export function LiveSessionTracker({
       ) : null}
 
       {splitsOpen ? (
-        <div
-          className="live-session-tracker__drawer"
-          role="dialog"
-          aria-label="Splits so far"
-        >
-          <button
-            type="button"
-            className="live-session-tracker__drawer-close"
-            onClick={() => setSplitsOpen(false)}
-            aria-label="Close splits"
-          >
-            <span className="live-session-tracker__grabber" aria-hidden="true" />
-            <span>Close</span>
-          </button>
-          <p className="live-session-tracker__drawer-title">Splits so far</p>
-          <div className="live-session-tracker__split-rows">
-            {draft.segments.map((segment, index) => (
-              <div
-                className="live-session-tracker__split-row"
-                key={`${segment.key}-${index}`}
-              >
-                <span>{sequence[index]?.label ?? segment.key}</span>
-                <span>{formatSegmentTime(segment.seconds)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <SplitsDrawer onClose={() => setSplitsOpen(false)}>
+          {draft.segments.map((segment, index) => (
+            <div
+              className="live-session-tracker__split-row"
+              key={`${segment.key}-${index}`}
+            >
+              <span>{sequence[index]?.label ?? segment.key}</span>
+              <span>{formatTime(segment.seconds)}</span>
+            </div>
+          ))}
+        </SplitsDrawer>
+      ) : null}
+
+      {exitConfirmOpen ? (
+        <LiveConfirmModal
+          title="Leave this session?"
+          body="Your laps are saved on this device. Open Record to pick up where you left off."
+          primaryLabel="Keep going"
+          onPrimary={() => setExitConfirmOpen(false)}
+          secondaryLabel="Leave for now"
+          onSecondary={() => {
+            setExitConfirmOpen(false);
+            onExit();
+          }}
+        />
       ) : null}
 
       {stopConfirmOpen ? (
         <LiveConfirmModal
-          title="Stop session?"
-          body="Your progress won't be saved and you'll be taken back to home."
+          title="End this session?"
+          body="Save your laps to finish later from Record, or discard them for good."
           primaryLabel="Keep going"
           onPrimary={() => setStopConfirmOpen(false)}
-          secondaryLabel="Stop & go home"
+          neutralLabel="Save laps & leave"
+          onNeutral={() => {
+            // The draft is already saved after every lap; leaving keeps it.
+            setStopConfirmOpen(false);
+            onExit();
+          }}
+          secondaryLabel="Discard session"
           onSecondary={confirmStop}
         />
       ) : null}
+    </div>
+  );
+}
+
+function SplitsDrawer({
+  onClose,
+  children,
+}: {
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(drawerRef, onClose);
+
+  return (
+    <div
+      ref={drawerRef}
+      className="live-session-tracker__drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="live-splits-title"
+    >
+      <button
+        type="button"
+        className="live-session-tracker__drawer-close"
+        onClick={onClose}
+        aria-label="Close splits"
+      >
+        <span className="live-session-tracker__grabber" aria-hidden="true" />
+        <span>Close</span>
+      </button>
+      <p className="live-session-tracker__drawer-title" id="live-splits-title">
+        Splits so far
+      </p>
+      <div className="live-session-tracker__split-rows">{children}</div>
     </div>
   );
 }

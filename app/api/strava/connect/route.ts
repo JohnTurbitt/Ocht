@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/apiAuth";
+import { getAppUrl } from "@/lib/appUrl";
 
 function buildStateToken(userId: string): string {
   const nonce = randomBytes(8).toString("hex");
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
   const user = await getCurrentUser(request);
   if (!user) return NextResponse.json({ errors: ["Sign in required."] }, { status: 401 });
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const appUrl = getAppUrl(request);
   const state = buildStateToken(user.id);
 
   const url = new URL("https://www.strava.com/oauth/authorize");

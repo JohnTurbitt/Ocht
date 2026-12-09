@@ -108,13 +108,38 @@ describe("recordLap / undoLastLap / isSessionComplete", () => {
     expect(overTapped.currentSegmentStartedAt).toBe(before);
   });
 
-  it("undoLastLap resets currentSegmentStartedAt to the moment of the undo", () => {
+  it("undoLastLap reopens the removed segment from when it actually started", () => {
     let draft = startDraft("hyrox", "competitive", "", "2026-01-01T00:00:00.000Z");
     draft = recordLap(draft, 280, "2026-01-01T00:04:40.000Z");
     draft = recordLap(draft, 250, "2026-01-01T00:08:50.000Z");
 
+    // The ski segment began at 04:40 — undoing it must not throw away the
+    // time already spent on it, whenever the undo happens.
     draft = undoLastLap(draft, "2026-01-01T00:10:00.000Z");
-    expect(draft.currentSegmentStartedAt).toBe("2026-01-01T00:10:00.000Z");
+    expect(draft.segments).toHaveLength(1);
+    expect(draft.currentSegmentStartedAt).toBe("2026-01-01T00:04:40.000Z");
+  });
+
+  it("undoLastLap preserves fractional lap seconds when restoring the start", () => {
+    let draft = startDraft("hyrox", "competitive", "", "2026-01-01T00:00:00.000Z");
+    draft = recordLap(draft, 120.25, "2026-01-01T00:02:00.250Z");
+
+    draft = undoLastLap(draft, "2026-01-01T00:02:10.000Z");
+    expect(draft.currentSegmentStartedAt).toBe("2026-01-01T00:00:00.000Z");
+  });
+
+  it("undoLastLap falls back to the undo moment for drafts saved without a segment start", () => {
+    let draft = startDraft("hyrox", "competitive", "", "2026-01-01T00:00:00.000Z");
+    draft = recordLap(draft, 280, "2026-01-01T00:04:40.000Z");
+    const legacy = { ...draft, currentSegmentStartedAt: undefined };
+
+    const undone = undoLastLap(legacy, "2026-01-01T00:05:00.000Z");
+    expect(undone.currentSegmentStartedAt).toBe("2026-01-01T00:05:00.000Z");
+  });
+
+  it("undoLastLap with no laps recorded returns the draft unchanged", () => {
+    const draft = startDraft("hyrox", "competitive", "", "2026-01-01T00:00:00.000Z");
+    expect(undoLastLap(draft, "2026-01-01T00:01:00.000Z")).toBe(draft);
   });
 
   it("ignores taps once the session is already complete", () => {

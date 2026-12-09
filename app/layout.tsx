@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Mono, Inter, Saira_Condensed } from "next/font/google";
+import { DM_Mono, IM_Fell_English, Inter, Saira_Condensed, Uncial_Antiqua } from "next/font/google";
 import { ConsentedAnalytics } from "@/components/ConsentedAnalytics";
 import { CookieBanner } from "@/components/CookieBanner";
 import { SiteFooter } from "@/components/SiteFooter";
 import { OnboardingGate } from "@/components/OnboardingGate";
 import { PremiumTierGate } from "@/components/PremiumTierGate";
 import "./globals.scss";
+import { getAppUrl } from "@/lib/appUrl";
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://127.0.0.1:3002";
+const appUrl = getAppUrl();
 const appName = "Ocht";
 const appDescription =
   "Trace hybrid race splits, find time leaks and build a realistic next target.";
@@ -28,10 +29,29 @@ const monoFont = DM_Mono({
   variable: "--font-mono",
   weight: ["400", "500"],
 });
+// Lettering for the Táin map only; not preloaded, so other pages don't pay for it.
+const uncialFont = Uncial_Antiqua({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-uncial",
+  weight: "400",
+  preload: false,
+});
+const fellFont = IM_Fell_English({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-fell",
+  weight: "400",
+  style: ["normal", "italic"],
+  preload: false,
+});
 const themeScript = `
 (function () {
   try {
     var theme = localStorage.getItem("ocht.theme") || localStorage.getItem("reprun.theme");
+    if (theme === "system") {
+      theme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
     if (theme !== "light" && theme !== "dark") {
       theme = "dark";
     }
@@ -103,7 +123,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body
-        className={`${bodyFont.variable} ${displayFont.variable} ${monoFont.variable}`}
+        className={`${bodyFont.variable} ${displayFont.variable} ${monoFont.variable} ${uncialFont.variable} ${fellFont.variable}`}
       >
         {children}
         <OnboardingGate />

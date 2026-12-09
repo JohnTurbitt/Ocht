@@ -1,0 +1,1251 @@
+// ── Patches: velcro panel, readout, reveal moment, collection posters ──
+// The panel and patches are physical materials with fixed colours, so they
+// look the same in light and dark themes (like the share posters).
+
+$velcro: #2c3327;
+$velcro-tape: #1a1f17;
+$velcro-stitch: rgba(214, 206, 170, 0.38);
+$chalk: rgba(236, 230, 210, 0.62);
+$velcro-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.78 0 0 0 0 0.82 0 0 0 0 0.66 0 0 0 0.62 -0.16'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23f)'/%3E%3C/svg%3E");
+
+@mixin velcro-surface {
+  background-color: $velcro;
+  background-image:
+    $velcro-noise,
+    radial-gradient(circle at 1px 1px, rgba(0, 0, 0, 0.5) 0.8px, transparent 1.3px),
+    radial-gradient(120% 90% at 30% 10%, rgba(255, 255, 255, 0.06), transparent 60%);
+  background-size: 180px 180px, 3px 3px, 100% 100%;
+}
+
+// Records: Bests / Patches switch
+.records-view {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--field);
+}
+
+.records-view__tab {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+
+  &.is-active {
+    background: var(--action-bg);
+    color: var(--action-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 2px;
+  }
+}
+
+// Section
+.patches {
+  display: grid;
+  gap: 18px;
+}
+
+.patches__head {
+  display: grid;
+  gap: 4px;
+
+  h2 {
+    margin: 0;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 0;
+    max-width: 62ch;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+}
+
+// Board + panel
+.patch-board {
+  display: grid;
+  gap: 12px;
+  justify-items: end;
+}
+
+.patch-panel {
+  @include velcro-surface;
+
+  position: relative;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 30px clamp(18px, 4vw, 40px) 40px;
+  border-radius: 24px;
+  box-shadow:
+    inset 0 0 0 12px $velcro-tape,
+    inset 0 0 0 13px rgba(0, 0, 0, 0.5),
+    inset 0 12px 30px rgba(0, 0, 0, 0.35),
+    0 30px 60px -30px rgba(0, 0, 0, 0.6);
+  touch-action: pan-y;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1.5px dashed $velcro-stitch;
+    border-radius: 19px;
+    pointer-events: none;
+  }
+}
+
+.patch-panel__tabs {
+  display: grid;
+  justify-items: center;
+
+  .patch-slot {
+    width: min(300px, 70%);
+  }
+}
+
+.patch-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(104px, 26vw, 150px), 190px));
+  gap: clamp(14px, 3vw, 32px);
+  align-items: center;
+  justify-content: center;
+}
+
+.patch-panel__label {
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  z-index: 1;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #ece5d1 0 1px, #e2dac3 1px 2px);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  color: #1d2219;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.patch-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+
+  &.is-top {
+    z-index: 5;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.patch-slot--empty {
+  aspect-ratio: 1;
+  border: 2px dashed rgba(236, 230, 210, 0.24);
+  border-radius: 22%;
+  padding: 10px;
+  color: $chalk;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.patch {
+  position: relative;
+  width: 100%;
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+
+  &.is-dragging {
+    cursor: grabbing;
+  }
+}
+
+.patch__shadow {
+  position: absolute;
+  inset: 8% 6% 2%;
+  border-radius: 30%;
+  background: rgba(0, 0, 0, 0.62);
+  filter: blur(5px);
+  opacity: 0.6;
+  transform: translate(0, 3px);
+}
+
+.patch__tilt {
+  position: relative;
+  will-change: transform;
+}
+
+.patch__body {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    border: 1.5px dashed transparent;
+    border-radius: 24%;
+    pointer-events: none;
+    transition: border-color 0.2s;
+  }
+}
+
+.patch.is-selected .patch__body::after {
+  border-color: rgba(236, 230, 210, 0.55);
+}
+
+.patch:focus-visible .patch__body::after {
+  border: 2px solid var(--action-bg);
+}
+
+// Readout
+.patches__readout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 12px 28px;
+  align-items: start;
+  padding-top: 10px;
+}
+
+.patches__title {
+  h3 {
+    margin: 0;
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.7rem;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+}
+
+.patches__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+
+  div {
+    display: grid;
+    gap: 2px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  dt {
+    color: var(--muted);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    font-family: var(--font-mono), monospace;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.patches__note {
+  grid-column: 2;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.patches__readout > .btn {
+  grid-column: 2;
+  justify-self: start;
+  width: auto;
+}
+
+// How to earn patches: open by default until the first patch
+.patch-guide {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    cursor: pointer;
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.15rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: "+";
+      color: var(--muted);
+      font-family: var(--font-mono), monospace;
+      font-size: 1.1rem;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--lime);
+      outline-offset: 2px;
+      border-radius: 12px;
+    }
+  }
+
+  &[open] summary::after {
+    content: "–";
+  }
+}
+
+.patch-guide__steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 0 20px;
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+  counter-reset: guide;
+
+  li {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    counter-increment: guide;
+  }
+
+  strong::before {
+    content: counter(guide);
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--action-bg);
+    color: var(--action-text);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.72rem;
+  }
+
+  span {
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+}
+
+.patch-guide__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+  }
+
+  .btn {
+    width: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .patches__readout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .patches__note,
+  .patches__readout > .btn {
+    grid-column: 1;
+  }
+}
+
+// Split form: official race fields
+.official-race {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+}
+
+.official-race__toggle {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+
+  input {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 2px 0 0;
+    accent-color: var(--lime);
+  }
+
+  strong {
+    display: block;
+  }
+
+  small {
+    color: var(--muted);
+  }
+}
+
+.official-race__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Results reveal: new patch moment
+.results-reveal__patch {
+  @include velcro-surface;
+
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 12px;
+  text-align: left;
+
+  span {
+    color: #c8ff2e;
+    font-family: var(--font-mono), monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    display: block;
+    color: #f4f7ef;
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.35rem;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 4px 0 8px;
+    color: rgba(244, 247, 239, 0.75);
+    font-size: 0.85rem;
+  }
+
+  .btn {
+    width: auto;
+  }
+}
+
+.results-reveal__patch-art {
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.55));
+  animation: patch-press 0.7s cubic-bezier(0.3, 0.9, 0.3, 1.15) 0.9s both;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+// Drops onto the velcro from above, squashes, settles.
+@keyframes patch-press {
+  0% {
+    opacity: 0;
+    transform: translateY(-26px) scale(1.3) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(0) scale(0.94) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .results-reveal__patch-art {
+    animation: none;
+  }
+}
+
+// Share posters: patch + panel headlines (fixed export palette)
+.collection-poster__visual {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding-block: 32px;
+}
+
+.collection-poster__patch {
+  width: 62%;
+  filter: drop-shadow(10px 34px 26px rgba(0, 0, 0, 0.6));
+  transform: rotate(-6deg);
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.race-poster--story .collection-poster__patch {
+  width: 78%;
+}
+
+.race-poster--square .collection-poster__patch {
+  width: 46%;
+}
+
+// Exports: html-to-image drops the inline SVG noise texture and, with it,
+// the whole velcro background. Posters use gradients only, which export.
+.collection-poster__velcro,
+.collection-poster__board .patch-panel {
+  background-color: $velcro;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(214, 206, 170, 0.12) 0.9px, transparent 1.4px),
+    radial-gradient(circle at 3px 3px, rgba(0, 0, 0, 0.45) 1px, transparent 1.6px),
+    radial-gradient(120% 90% at 30% 10%, rgba(255, 255, 255, 0.07), transparent 60%);
+  background-size: 4px 4px, 6px 6px, 100% 100%;
+}
+
+// The poster's brand row already says ocht; the woven label overlapped the headline.
+.collection-poster__board .patch-panel__label {
+  display: none;
+}
+
+.race-poster > .collection-poster__velcro,
+.race-poster > .collection-poster__velcro-fade {
+  position: absolute;
+  inset: 0;
+}
+
+.collection-poster__velcro-fade {
+  background: linear-gradient(180deg, rgba(7, 12, 9, 0) 42%, rgba(7, 12, 9, 0.94) 80%);
+}
+
+.collection-poster__board {
+  width: 100%;
+
+  .patch-panel {
+    padding: 44px 48px 56px;
+    border-radius: 34px;
+    box-shadow:
+      inset 0 0 0 18px $velcro-tape,
+      inset 0 0 0 19px rgba(0, 0, 0, 0.5),
+      0 40px 70px -30px rgba(0, 0, 0, 0.8);
+
+    &::after {
+      inset: 9px;
+      border-width: 2.5px;
+      border-radius: 26px;
+    }
+  }
+
+  .patch-panel__grid {
+    grid-template-columns: repeat(var(--poster-cols, 3), minmax(0, 1fr));
+    gap: 34px;
+  }
+
+  .patch-panel__tabs .patch-slot {
+    width: 44%;
+  }
+
+  .patch-slot--static svg {
+    filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.55));
+  }
+
+  .patch-slot--empty {
+    border-width: 3px;
+    font-size: 17px;
+  }
+
+  .patch-panel__label {
+    bottom: -18px;
+    padding: 8px 22px;
+    font-size: 17px;
+  }
+}
+
+// Mark-as-official prompt above a saved HYROX/TRYKA report
+.official-race-card {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.official-race-card__intro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+  justify-content: space-between;
+
+  strong {
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.15rem;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+}
+
+.official-race-card__form {
+  display: grid;
+  gap: 12px;
+}
+
+.official-race-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .btn {
+    width: auto;
+  }
+}
+
+// Results reveal: nudge when an official-format race was saved without the event
+.results-reveal__official {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  text-align: left;
+
+  p {
+    margin: 0;
+    max-width: 40ch;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+
+  strong {
+    color: var(--ink);
+  }
+
+  .btn {
+    width: auto;
+  }
+}
+
+// ── Táin map: the road of Cú Chulainn ──────────────────────────────────
+// The parchment is a physical object with fixed ink colours; the chapter
+// panel beside it follows the app theme.
+
+$parch: #ead9b5;
+$parch-land: #f2e6c8;
+$iron: #2b1d10;
+$sepia: #6b4a2a;
+$verdigris: #2f6b55;
+$pencil: #7b7468;
+$ochre: #9c3b22;
+
+.tain {
+  display: grid;
+  gap: 18px;
+}
+
+.tain__head {
+  display: grid;
+  gap: 4px;
+
+  h2 {
+    margin: 0;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 0;
+    max-width: 62ch;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+}
+
+.tain__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tain__sheet {
+  overflow: hidden;
+  border-radius: 4px;
+  background: $parch;
+  box-shadow:
+    0 30px 60px -28px rgba(0, 0, 0, 0.7),
+    0 6px 14px -6px rgba(0, 0, 0, 0.4);
+}
+
+.tain__scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: $sepia $parch;
+  scrollbar-width: thin;
+}
+
+.tain__map {
+  display: block;
+  width: 100%;
+  height: auto;
+
+  // Phones keep the lettering legible and scroll the sheet instead.
+  @media (max-width: 640px) {
+    min-width: 640px;
+  }
+}
+
+.tain-sea { fill: $parch; }
+.tain-land { fill: $parch-land; }
+.tain-coast { fill: none; stroke: $iron; stroke-width: 1.5; stroke-linejoin: round; }
+.tain-hach { fill: none; stroke: $sepia; stroke-linejoin: round; }
+.tain-hach--gap { stroke: $parch; }
+.tain-lake { fill: $parch; stroke: $iron; stroke-width: 1.1; }
+.tain-hill { fill: none; stroke: $sepia; stroke-width: 1.1; stroke-linecap: round; }
+.tain-prov { font-family: var(--font-uncial), serif; font-size: 25px; letter-spacing: 12px; fill: $sepia; opacity: 0.5; }
+.tain-sealbl { font-family: var(--font-fell), serif; font-style: italic; font-size: 13px; fill: $sepia; }
+.tain-name { font-family: var(--font-uncial), serif; font-size: 12.5px; fill: $iron; }
+.tain-en { font-family: var(--font-fell), serif; font-style: italic; font-size: 11px; fill: $sepia; }
+.tain-leader { fill: none; stroke: $sepia; stroke-width: 0.7; }
+.tain-label.is-locked .tain-name,
+.tain-label.is-locked .tain-en { fill: $pencil; }
+.tain-label.is-locked .tain-leader { stroke: $pencil; stroke-dasharray: 2 2; }
+.tain-ink { fill: $iron; }
+.tain-parch { fill: $parch-land; }
+.tain-sub { font-family: var(--font-fell), serif; font-style: italic; font-size: 12.5px; fill: $sepia; }
+.tain-title { font-family: var(--font-uncial), serif; font-size: 23px; fill: $iron; }
+.tain-cart { fill: $parch-land; stroke: $iron; stroke-width: 1.3; }
+.tain-frame { fill: none; stroke: $iron; stroke-width: 0.6; }
+.tain-inset-ring { stroke: $iron; stroke-width: 1.2; }
+.tain-inset-ring--inner { stroke-width: 0.7; }
+.tain-skye { stroke: $iron; stroke-width: 1.2; }
+
+.tain-seg-pencil {
+  fill: none;
+  stroke: $pencil;
+  stroke-width: 1.3;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  opacity: 0.6;
+
+  &.is-next {
+    opacity: 1;
+    stroke-width: 1.6;
+    stroke-dasharray: 6 4;
+  }
+}
+
+.tain-seg-ink {
+  fill: none;
+  stroke: $iron;
+  stroke-width: 2.7;
+  stroke-linecap: round;
+}
+
+.tain-seg-ink--sea { stroke-dasharray: 8 6; stroke-width: 2.3; }
+.tain-seg-ink--host { stroke: $ochre; stroke-width: 3; }
+.tain-seg-mask { fill: none; stroke: #fff; stroke-width: 18; stroke-linecap: round; }
+.tain-blot { fill: $iron; }
+
+.tain-node {
+  cursor: pointer;
+  outline: none;
+}
+
+.tain-hit { fill: transparent; }
+.tain-seal { transform-box: fill-box; transform-origin: center; }
+.tain-seal-shape { fill: $parch-land; stroke: $pencil; stroke-width: 1.4; stroke-dasharray: 3 2.4; }
+.tain-seal-inner { fill: none; }
+.tain-seal-num { font-family: var(--font-fell), serif; fill: $pencil; text-anchor: middle; }
+
+.tain-node.is-earned {
+  .tain-seal-shape { fill: $verdigris; stroke: #1c4536; stroke-dasharray: none; }
+  .tain-seal-inner { stroke: rgba(242, 230, 200, 0.55); stroke-width: 0.8; }
+  .tain-seal-num { fill: $parch-land; }
+}
+
+.tain-node.is-current {
+  .tain-seal-shape { stroke: $iron; stroke-dasharray: none; stroke-width: 1.8; }
+  .tain-seal-num { fill: $iron; }
+  .tain-pulse { animation: tain-pulse 2.4s cubic-bezier(0.2, 0.7, 0.3, 1) infinite; }
+}
+
+.tain-pulse {
+  fill: none;
+  stroke: $iron;
+  stroke-width: 1.2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tain-sel {
+  fill: none;
+  stroke: $ochre;
+  stroke-width: 1.6;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.tain-node.is-selected .tain-sel { opacity: 1; }
+.tain-node:focus-visible .tain-sel { opacity: 1; stroke: $iron; stroke-dasharray: 3 2; }
+
+@keyframes tain-pulse {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(2.3); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tain-node.is-current .tain-pulse { animation: none; }
+}
+
+// Chapter panel (themed)
+.tain__side {
+  display: grid;
+  gap: 18px;
+
+  @media (min-width: 961px) {
+    position: sticky;
+    top: calc(env(safe-area-inset-top, 0px) + 84px);
+  }
+}
+
+.tain-chapter {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+  background: var(--panel);
+}
+
+.tain-chapter__top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+
+  h3 {
+    margin: 0;
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.5rem;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+}
+
+.tain-chapter__num {
+  min-width: 2ch;
+  color: var(--lime);
+  font-family: var(--font-uncial), serif;
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.tain-chapter__place {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-family: var(--font-fell), serif;
+  font-style: italic;
+}
+
+.tain-chapter__story {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.tain-chapter__rule {
+  display: grid;
+  gap: 4px;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--field);
+
+  span {
+    color: var(--muted);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.tain-chapter__status {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+
+  .btn {
+    width: auto;
+  }
+}
+
+.tain-chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: var(--muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.tain-chip--earned {
+  border-color: var(--action-bg);
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+.tain-chip--current {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.tain-pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+
+  i {
+    width: 14px;
+    height: 14px;
+    background: var(--line);
+    clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  }
+
+  i.on {
+    background: var(--lime);
+  }
+}
+
+.tain-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tain-list__row {
+  display: grid;
+  grid-template-columns: 3.2ch minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 9px 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-current="true"] {
+    background: var(--field);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 2px;
+  }
+}
+
+.tain-list__n {
+  color: var(--muted);
+  font-family: var(--font-uncial), serif;
+}
+
+.tain-list__t {
+  min-width: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+
+  small {
+    display: block;
+    color: var(--muted);
+    font-family: var(--font-fell), serif;
+    font-size: 0.82rem;
+    font-style: italic;
+    font-weight: 400;
+  }
+}
+
+// Results reveal: a chapter of the Táin sealed by this race
+.results-reveal__chapter {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background:
+    radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(90, 60, 20, 0.35)),
+    $parch;
+  color: $iron;
+  text-align: left;
+
+  div > span {
+    color: $sepia;
+    font-family: var(--font-mono), monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    display: block;
+    font-family: var(--font-display), sans-serif;
+    font-size: 1.35rem;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 4px 0 8px;
+    color: $sepia;
+    font-family: var(--font-fell), serif;
+    font-style: italic;
+  }
+
+  .btn {
+    width: auto;
+  }
+}
+
+.results-reveal__chapter-num {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  background: $verdigris;
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  color: $parch-land;
+  font-family: var(--font-fell), serif;
+  font-size: 1.1rem;
+  animation: chapter-stamp 0.45s cubic-bezier(0.5, 0, 0.75, 0) 0.9s both;
+}
+
+@keyframes chapter-stamp {
+  0% { opacity: 0; transform: scale(2.2); }
+  70% { opacity: 1; transform: scale(0.9); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .results-reveal__chapter-num { animation: none; }
+}
+
+// Share poster: a chapter of the Táin sealed (fixed export palette)
+.chapter-poster__visual {
+  padding-block: 36px 40px;
+}
+
+.chapter-poster__map {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow:
+    0 30px 60px -20px rgba(0, 0, 0, 0.8),
+    0 0 0 2px rgba(234, 217, 181, 0.15);
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.chapter-poster__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 30px;
+  align-items: end;
+}
+
+.chapter-poster__num {
+  color: #c8ff2e;
+  font-family: "Uncial Antiqua", Georgia, serif;
+  font-size: 128px;
+  line-height: 0.8;
+}
+
+// Chapter titles run long; keep them to two lines so the map keeps its room.
+// Scoped under .race-poster so the size-specific hero rules don't win.
+.race-poster .chapter-poster__head .race-poster__hero--word {
+  font-size: 100px;
+  line-height: 0.9;
+}
+
+.race-poster--story {
+  .chapter-poster__num {
+    font-size: 150px;
+  }
+
+  .chapter-poster__head .race-poster__hero--word {
+    font-size: 120px;
+  }
+}
+
+.race-poster.race-poster--square {
+  .chapter-poster__num {
+    font-size: 100px;
+  }
+
+  .chapter-poster__head .race-poster__hero--word {
+    font-size: 80px;
+  }
+}
+
+.chapter-poster__quote {
+  max-width: 40ch;
+  margin: 0;
+  color: #c9d3c6;
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 36px;
+  font-style: italic;
+  line-height: 1.3;
+}
+
+.race-poster--square .chapter-poster__quote {
+  font-size: 30px;
+}
+
+// Chapter checklist: each station's target vs the athlete's best attempt
+.tain-checklist {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+
+  th,
+  td {
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+    text-align: left;
+  }
+
+  thead th {
+    border-top: 0;
+    color: var(--muted);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.64rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  tbody th {
+    font-weight: 600;
+  }
+
+  td {
+    font-family: var(--font-mono), monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  td:last-child {
+    text-align: right;
+  }
+}
+
+.tain-checklist__mark {
+  margin-left: 8px;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.tain-checklist tr.is-met .tain-checklist__mark {
+  color: var(--flow-strong);
+}
+
+.tain-checklist tr.is-open .tain-checklist__mark {
+  color: var(--red);
+}

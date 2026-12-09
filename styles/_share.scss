@@ -10,299 +10,337 @@
   pointer-events: none;
 }
 
-// ── Share card canvas ────────────────────────────────────────────────
-.share-card {
-  box-sizing: border-box;
+// ── Race poster (export canvas) ──────────────────────────────────────
+// Rendered at real export pixels (1080 wide; height per size) and scaled down
+// for previews. The palette is fixed on purpose so a poster exports
+// identically in light or dark app theme.
+$poster-bg: #070c09;
+$poster-ink: #f4f7ef;
+$poster-sub: #c9d3c6;
+$poster-muted: #8d9a8a;
+$poster-lime: #c8ff2e;
+$poster-lime-ink: #10170a;
+$poster-strong: #60c878;
+$poster-leak: #f06b5d;
+
+.race-poster {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
   width: 1080px;
-  height: 1350px;
-  display: flex;
-  flex-direction: column;
-  padding: 84px 80px;
-  position: relative;
+  padding: 72px 76px 64px;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 84% 8%, rgba(191, 255, 0, 0.16), transparent 42%),
-    linear-gradient(160deg, #0c160e 0%, #08100d 60%);
-  color: #e8f5ea;
-  font-family: var(--font-body), Arial, sans-serif;
+  background: $poster-bg;
+  color: $poster-ink;
+  font-family: var(--font-body), sans-serif;
 }
 
-.share-card > * {
+.race-poster > * {
   position: relative;
-  z-index: 1;
 }
 
-.share-card__top {
+.race-poster > .race-poster__photo,
+.race-poster > .race-poster__shade,
+.race-poster > .race-poster__glow {
+  position: absolute;
+  inset: 0;
+}
+
+.race-poster__photo {
+  background-position: center;
+  background-size: cover;
+}
+
+// Keeps text readable on any photo: dark at the top for the brand, lighter
+// through the middle, near-solid behind the waveform and stats.
+.race-poster__shade {
+  background: linear-gradient(
+    180deg,
+    rgba(7, 12, 9, 0.55) 0%,
+    rgba(7, 12, 9, 0.2) 30%,
+    rgba(7, 12, 9, 0.72) 58%,
+    rgba(7, 12, 9, 0.97) 82%
+  );
+}
+
+.race-poster__glow {
+  background:
+    radial-gradient(70% 45% at 85% 8%, rgba(200, 255, 46, 0.2), transparent 70%),
+    radial-gradient(60% 40% at 0% 100%, rgba(96, 200, 120, 0.12), transparent 70%);
+}
+
+.race-poster--photo .race-poster__glow {
+  opacity: 0.35;
+}
+
+.race-poster__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 24px;
 }
 
-.share-card__brand {
+.race-poster__brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1;
+
+  em {
+    color: $poster-lime;
+    font-style: normal;
+  }
+}
+
+.race-poster__athlete {
   display: flex;
   align-items: center;
   gap: 16px;
-}
-
-.share-card__wordmark {
-  font-family: var(--font-display), sans-serif;
-  font-size: 54px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  color: #e8f5ea;
-}
-
-.share-card__wordmark em {
-  color: #bfff00;
-  font-style: normal;
-}
-
-.share-card__date {
-  font-family: var(--font-mono), monospace;
-  font-size: 24px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #4a6150;
-}
-
-.share-card__athlete {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.share-card__avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  font-family: var(--font-display), sans-serif;
-  font-size: 28px;
-  font-weight: 900;
-  color: #08100d;
-}
-
-.share-card__athlete-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  text-align: right;
-}
-
-.share-card__athlete-meta strong {
-  font-family: var(--font-display), sans-serif;
+  min-width: 0;
   font-size: 30px;
-  font-weight: 900;
-  letter-spacing: -0.01em;
-  color: #e8f5ea;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.share-card__athlete-meta span {
+.race-poster__avatar {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  // The stitched patch draws its own disc (components/PatchAvatar.tsx).
+  border-radius: 50%;
+}
+
+.race-poster__headline {
+  display: grid;
+  align-self: center;
+  gap: 24px;
+  min-width: 0;
+}
+
+.race-poster__eyebrow {
   font-family: var(--font-mono), monospace;
-  font-size: 20px;
-  letter-spacing: 0.1em;
+  font-size: 26px;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #4a6150;
+  color: $poster-lime;
 }
 
-.share-card__body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.share-card__eyebrow {
-  margin: 0 0 18px;
-  font-family: var(--font-mono), monospace;
-  font-size: 28px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #bfff00;
-}
-
-.share-card__finish {
-  font-family: var(--font-display), sans-serif;
-  font-size: 200px;
+.race-poster__hero {
+  margin: 0;
+  font-size: 250px;
   font-weight: 900;
-  line-height: 0.92;
-  letter-spacing: -0.04em;
+  line-height: 0.82;
+  letter-spacing: -0.055em;
   font-variant-numeric: tabular-nums;
 }
 
-.share-card__delta {
-  display: inline-flex;
-  align-self: flex-start;
-  margin-top: 28px;
-  padding: 14px 26px;
-  border-radius: 999px;
-  font-family: var(--font-mono), monospace;
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+.race-poster__hero--word {
+  font-family: var(--font-display), sans-serif;
+  font-size: 180px;
+  line-height: 0.86;
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-.share-card__delta--over {
-  border: 1px solid rgba(255, 90, 90, 0.5);
-  background: rgba(255, 90, 90, 0.12);
-  color: #ff7a7a;
-}
-
-.share-card__delta--under {
-  border: 1px solid rgba(191, 255, 0, 0.5);
-  background: rgba(191, 255, 0, 0.12);
-  color: #bfff00;
-}
-
-.share-card__kpis {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  margin-top: 12px;
-}
-
-.share-card__kpi {
+.race-poster__sub {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 28px 26px;
-  border: 1px solid #1d2e1f;
-  border-radius: 18px;
-  background: #111c13;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  color: $poster-sub;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-.share-card__kpi span {
+.race-poster__pill {
+  border: 2px solid;
+  border-radius: 999px;
+  padding: 12px 18px;
+  font-family: var(--font-mono), monospace;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.race-poster__pill--bad {
+  border-color: rgba(240, 107, 93, 0.55);
+  background: rgba(240, 107, 93, 0.1);
+  color: $poster-leak;
+}
+
+.race-poster__pill--good {
+  border-color: rgba(96, 200, 120, 0.55);
+  background: rgba(96, 200, 120, 0.1);
+  color: $poster-strong;
+}
+
+.race-poster__pbs {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+    border-bottom: 2px solid rgba(244, 247, 239, 0.12);
+    padding-bottom: 14px;
+    font-family: var(--font-display), sans-serif;
+    font-size: 60px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+
+  b {
+    color: $poster-lime;
+    font-family: var(--font-body), sans-serif;
+    font-size: 60px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.race-poster__wave {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 36px;
+}
+
+.race-poster__wave-legend {
+  display: flex;
+  justify-content: space-between;
   font-family: var(--font-mono), monospace;
   font-size: 22px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #4a6150;
+  color: $poster-muted;
 }
 
-.share-card__kpi strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: 46px;
-  font-weight: 900;
-  line-height: 1.04;
+.race-poster__wave-svg {
+  display: block;
+  width: 100%;
+  height: 190px;
 }
 
-.share-card__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 40px;
-  font-family: var(--font-mono), monospace;
-  font-size: 24px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #4a6150;
-}
-
-.share-card__handle {
-  color: #bfff00;
-}
-
-// Archetype card variants
-.share-card__archetype {
-  font-family: var(--font-display), sans-serif;
-  font-size: 110px;
-  font-weight: 900;
-  line-height: 0.94;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-}
-
-.share-card__tagline {
-  margin: 22px 0 0;
-  font-family: var(--font-mono), monospace;
-  font-size: 30px;
-  letter-spacing: 0.04em;
-  color: #a8bfaa;
-}
-
-.share-card__bars {
+.race-poster__stats {
   display: grid;
-  gap: 22px;
-  margin-top: 8px;
-}
-
-.share-card__bar-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.share-card__bar-head span {
-  font-family: var(--font-mono), monospace;
-  font-size: 24px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #a8bfaa;
-}
-
-.share-card__bar-head strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: 38px;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-
-.share-card__bar-track {
-  height: 14px;
-  border-radius: 7px;
-  background: #1a2a1c;
-  overflow: hidden;
-}
-
-.share-card__bar-fill {
-  height: 100%;
-  border-radius: 7px;
-}
-
-.share-card__bar-fill--high {
-  background: #bfff00;
-}
-
-.share-card__bar-fill--mid {
-  background: #ffb840;
-}
-
-.share-card__bar-fill--low {
-  background: #ff5a5a;
-}
-
-.share-card__finish-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-top: 36px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  border-top: 2px solid rgba(244, 247, 239, 0.14);
   padding-top: 28px;
-  border-top: 1px solid #1d2e1f;
-  font-family: var(--font-mono), monospace;
-  font-size: 26px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #4a6150;
 }
 
-.share-card__finish-line strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: 56px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  color: #e8f5ea;
-  font-variant-numeric: tabular-nums;
+.race-poster__stat {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+
+  span {
+    font-family: var(--font-mono), monospace;
+    font-size: 20px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: $poster-muted;
+  }
+
+  b {
+    overflow: hidden;
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+  }
+
+  b.is-word {
+    font-family: var(--font-display), sans-serif;
+    font-size: 42px;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+}
+
+.race-poster__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 28px;
+  font-family: var(--font-mono), monospace;
+  font-size: 22px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: $poster-muted;
+
+  b {
+    color: $poster-lime;
+    font-weight: 500;
+  }
+}
+
+// Size tuning
+.race-poster--square {
+  padding: 60px 68px 52px;
+
+  .race-poster__hero {
+    font-size: 220px;
+  }
+
+  .race-poster__hero--word {
+    font-size: 130px;
+  }
+
+  .race-poster__wave-svg {
+    height: 120px;
+  }
+
+  .race-poster__wave {
+    margin-bottom: 24px;
+  }
+
+  .race-poster__pbs li,
+  .race-poster__pbs b {
+    font-size: 46px;
+  }
+}
+
+.race-poster--story {
+  padding: 120px 80px 110px;
+
+  .race-poster__hero {
+    font-size: 262px;
+  }
+
+  .race-poster__hero--word {
+    font-size: 210px;
+  }
+
+  .race-poster__wave-svg {
+    height: 260px;
+  }
+
+  .race-poster__wave {
+    margin-bottom: 56px;
+  }
 }
 
 // ── Share studio UI ──────────────────────────────────────────────────
 .share-studio {
   display: grid;
   gap: 16px;
-  width: min(100%, 520px);
+  width: min(100%, 880px);
   max-height: calc(100dvh - 48px);
   overflow-y: auto;
   border: 1px solid var(--line);
@@ -333,115 +371,6 @@
   text-transform: uppercase;
 }
 
-.share-studio__carousel {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.share-studio__carousel-viewport {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  border-radius: 14px;
-}
-
-.share-studio__carousel-track {
-  display: flex;
-  width: 300%;
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.share-studio__carousel-slide {
-  flex: 0 0 33.333%;
-  min-width: 0;
-  display: flex;
-  justify-content: center;
-}
-
-.share-studio__arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
-  flex-shrink: 0;
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--field);
-  color: var(--muted);
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
-
-  &:hover {
-    background: var(--field);
-    border-color: color-mix(in srgb, var(--lime) 45%, var(--line));
-    color: var(--lime);
-  }
-}
-
-.share-studio__carousel-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 4px;
-}
-
-.share-studio__card-label {
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--muted);
-}
-
-.share-studio__dots {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-}
-
-.share-studio__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  border: none;
-  padding: 0;
-  background: var(--line);
-  cursor: pointer;
-  transition: background 0.2s, width 0.2s;
-
-  &--active {
-    background: var(--lime);
-    width: 18px;
-    border-radius: 3px;
-  }
-}
-
-// .share-studio__stage removed — frame now lives inside .share-studio__carousel-slide
-
-.share-studio__frame {
-  container-type: inline-size;
-  width: min(300px, 100%);
-  aspect-ratio: 4 / 5;
-  overflow: hidden;
-  border-radius: 14px;
-  box-shadow: var(--shadow-md);
-}
-
-.share-studio__scale {
-  width: 1080px;
-  height: 1350px;
-  transform: scale(calc(100cqw / 1080px));
-  transform-origin: top left;
-}
-
 .share-studio__actions {
   display: grid;
   gap: 8px;
@@ -457,12 +386,8 @@
   gap: 8px;
 }
 
-.share-studio__secondary {
-  display: flex;
-  justify-content: center;
-}
-
 .share-studio__status {
+  line-height: 1.45;
   margin: 0;
   min-height: 1.2em;
   text-align: center;
@@ -470,18 +395,310 @@
   font-size: 0.86rem;
 }
 
-/* ── Share: Story Card ───────────────────────────────────────────────── */
-.share-card--story { background:#0d0d0d; display:flex; flex-direction:column; align-items:center; gap:48px; overflow:hidden;
-  &::before { content:""; position:absolute; top:30%; left:50%; transform:translate(-50%,-50%); width:640px; height:640px; border-radius:50%; background:radial-gradient(circle,rgba(200,255,46,.12) 0%,transparent 70%); pointer-events:none; }
+// ── Poster studio: live preview + controls ───────────────────────────
+.poster-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  align-items: start;
+  gap: 20px;
 }
-.share-card__story-brand { display:flex; align-items:center; gap:16px; align-self:flex-start; }
-.share-card__story-octagon { display:flex; align-items:center; justify-content:center; }
-.share-card__story-athlete { font-size:34px; font-weight:700; color:#e8f5ea; margin:0; text-align:center; }
-.share-card__story-date { font-size:24px; letter-spacing:.12em; text-transform:uppercase; font-family:var(--font-mono),monospace; color:#4a6150; margin:0; text-align:center; }
-.share-card__pr-table { width:100%; display:flex; flex-direction:column; }
-.share-card__pr-table-title { font-size:22px; font-weight:700; text-transform:uppercase; letter-spacing:.12em; font-family:var(--font-mono),monospace; color:#7ec8c8; margin:0 0 20px; }
-.share-card__pr-row { display:flex; align-items:center; gap:20px; padding:16px 0; border-bottom:1px solid #1a2a1c; &:last-child { border-bottom:none; } }
-.share-card__pr-station { flex:1; font-size:28px; color:#a8bfaa; }
-.share-card__pr-time { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; color:#bfff00; }
-.share-card__pr-badge { padding:6px 16px; background:#bfff00; color:#08100d; border-radius:8px; font-size:18px; font-weight:900; flex-shrink:0; }
-.share-card__story-handle { margin-top:auto; color:#4a6150; font-size:24px; letter-spacing:.1em; text-transform:uppercase; font-family:var(--font-mono),monospace; }
+
+.poster-studio__stage {
+  display: grid;
+  place-items: center;
+  min-height: 460px;
+  border-radius: 12px;
+  padding: 18px;
+  background:
+    radial-gradient(60% 50% at 50% 40%, color-mix(in srgb, var(--lime) 6%, transparent), transparent 70%),
+    var(--field);
+}
+
+.poster-studio__frame {
+  container-type: inline-size;
+  width: 340px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--line);
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.poster-studio__frame--story {
+  width: 260px;
+}
+
+.poster-studio__frame--square {
+  width: 380px;
+}
+
+.poster-studio__scale {
+  width: 1080px;
+  transform: scale(calc(100cqw / 1080px));
+  transform-origin: top left;
+}
+
+.poster-studio__controls {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+}
+
+.poster-studio__group {
+  display: grid;
+  gap: 8px;
+}
+
+.poster-studio__label {
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.poster-studio__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.poster-studio__options > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.poster-studio__option,
+.poster-studio__size {
+  min-height: 0;
+  margin: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.poster-studio__option {
+  padding: 8px 12px;
+  font-size: 0.84rem;
+}
+
+.poster-studio__option:hover:not(:disabled),
+.poster-studio__size:hover {
+  border-color: color-mix(in srgb, var(--lime) 55%, var(--line));
+}
+
+.poster-studio__option:active:not(:disabled),
+.poster-studio__size:active {
+  transform: scale(0.98);
+}
+
+.poster-studio__option[aria-checked="true"],
+.poster-studio__size[aria-checked="true"] {
+  border-color: var(--lime);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lime) 20%, transparent);
+}
+
+.poster-studio__option:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.poster-studio__sizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.poster-studio__size {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 4px 8px;
+  font-size: 0.84rem;
+
+  i {
+    display: block;
+    width: 18px;
+    height: 22px;
+    margin-bottom: 4px;
+    border: 1.5px solid var(--muted);
+    border-radius: 3px;
+  }
+
+  small {
+    color: var(--muted);
+    font-family: var(--font-mono), var(--font-body), monospace;
+    font-size: 0.66rem;
+    font-weight: 500;
+  }
+}
+
+.poster-studio__size--story i {
+  width: 14px;
+  height: 24px;
+}
+
+.poster-studio__size--square i {
+  width: 20px;
+  height: 20px;
+}
+
+.poster-studio__size[aria-checked="true"] i {
+  border-color: var(--lime);
+  background: color-mix(in srgb, var(--lime) 18%, transparent);
+}
+
+.poster-studio__drop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  min-height: 80px;
+  border: 1.5px dashed var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--field);
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+
+  b {
+    color: var(--ink);
+    font-size: 0.9rem;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--lime);
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--lime);
+    outline-offset: 2px;
+  }
+}
+
+.poster-studio__thumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+
+  img {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 0.82rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.poster-studio__remove {
+  min-height: 0;
+  margin: 0;
+  border: none;
+  padding: 4px;
+  background: none;
+  color: var(--teal);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.poster-studio__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.88rem;
+}
+
+.poster-studio__switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+  }
+
+  &[aria-checked="true"] {
+    background: color-mix(in srgb, var(--lime) 30%, var(--surface));
+  }
+
+  &[aria-checked="true"]::after {
+    transform: translateX(18px);
+    background: var(--lime);
+  }
+}
+
+@media (max-width: 760px) {
+  .poster-studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .poster-studio__stage {
+    min-height: 0;
+  }
+
+  .poster-studio__frame,
+  .poster-studio__frame--square {
+    width: min(300px, 100%);
+  }
+
+  .poster-studio__frame--story {
+    width: min(220px, 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poster-studio__frame,
+  .poster-studio__option,
+  .poster-studio__size,
+  .poster-studio__switch,
+  .poster-studio__switch::after {
+    transition: none;
+  }
+}

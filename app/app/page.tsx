@@ -1,31 +1,48 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { AppLaunchSplash } from "@/components/AppLaunchSplash";
+import { SiteHeader } from "@/components/SiteHeader";
 import { AthleteArchetypeCard } from "@/components/AthleteArchetypeCard";
-import { AuthPanel, type AuthMode } from "@/components/AuthPanel";
+import { AuthPanel, type AuthRequest } from "@/components/AuthPanel";
 import { DemoModal } from "@/components/DemoModal";
 import { DevModeBadge } from "@/components/DevModeBadge";
-import { EventsSheet } from "@/components/EventsSheet";
 import { Hero } from "@/components/Hero";
+import { ResumeStrip } from "@/components/ResumeStrip";
 import { OchtShield } from "@/components/OchtShield";
 import { ArchetypeAchievements } from "@/components/ArchetypeAchievements";
-import { PBTrophyBadge } from "@/components/PBTrophyBadge";
-import { PersonalRecords } from "@/components/PersonalRecords";
-import { ProgressDashboard } from "@/components/ProgressDashboard";
+import { CompareRaces } from "@/components/CompareRaces";
 import { RecordBadge } from "@/components/RecordBadge";
+import { RecordsBoard } from "@/components/RecordsBoard";
 import {
-  readAvatarColor,
-  readAvatarIcon,
+  persistShowHints,
+  readShowHints,
 } from "@/lib/preferences";
 import { OnboardingChecklist } from "@/components/OnboardingChecklist";
 import { ReportGenerationOverlay } from "@/components/ReportGenerationOverlay";
 import { ResultsReveal } from "@/components/ResultsReveal";
-import { ReportHistory } from "@/components/ReportHistory";
+import { PatchPanel } from "@/components/PatchPanel";
+import { buildPatchCollection, patchForReport } from "@/lib/patches";
+import { buildTainProgress, chaptersSealedBy } from "@/lib/tain";
+import { DEFAULT_PATCH, readAvatarPatch, resolvePatch, type PatchConfig } from "@/lib/avatarPatch";
+import { TainMap } from "@/components/TainMap";
+import { TainLockedPreview } from "@/components/TainLockedPreview";
+import {
+  RaceEvent,
+  RaceEventDraft,
+  draftFromRaceEvent,
+  seriesForFormat,
+  emptyRaceEventDraft,
+  raceEventFromDraft,
+} from "@/lib/raceEvent";
+import { RaceLogbook } from "@/components/RaceLogbook";
 import { ReportPanel } from "@/components/ReportPanel";
 import { SplitForm } from "@/components/SplitForm";
 import { Toast, ToastMessage } from "@/components/Toast";
+import { CheckoutReturnDialog, type CheckoutReturnPhase } from "@/components/CheckoutReturnDialog";
 import { UpcomingEventsMenu } from "@/components/UpcomingEventsMenu";
 import {
   Level,
@@ -34,7 +51,6 @@ import {
   buildAnalysis,
   formatTime,
   parseTime,
-  stations,
   tierFor,
 } from "@/lib/analysis";
 import { calculateRaceReadiness } from "@/lib/readiness";
@@ -56,7 +72,6 @@ import {
   RaceFormat,
   createCustomStation,
   getRaceFormatStations,
-  raceFormatLabels,
 } from "@/lib/raceFormats";
 import {
   CustomTemplate,
@@ -74,7 +89,10 @@ import {
   signUp,
   startCheckout,
   syncBillingStatus,
+  updateRemoteRaceEvent,
 } from "@/lib/apiClient";
+import { OfficialRaceCard } from "@/components/OfficialRaceCard";
+import { patchTitle } from "@/components/PatchPanel";
 import { trackEvent } from "@/lib/analytics";
 import {
   TrainingContext,
@@ -84,6 +102,18 @@ import {
 import { validateReportInput } from "@/lib/validation";
 import type { DistanceUnit } from "@/lib/units";
 import { useReportGeneration } from "@/lib/hooks/useReportGeneration";
+import { useDialogFocus } from "@/lib/hooks/useDialogFocus";
+import { analysisForReport } from "@/lib/progress";
+import { hasPremium } from "@/lib/premium";
+
+// The progress charts only matter on the Progress tab, so they load on demand.
+const ProgressDashboard = dynamic(
+  () => import("@/components/ProgressDashboard").then((mod) => mod.ProgressDashboard),
+  { loading: () => <div className="chart-placeholder" aria-hidden="true" /> },
+);
+const StationTrends = dynamic(
+  () => import("@/components/ProgressDashboard").then((mod) => mod.StationTrends),
+);
 
 type ActiveTab = "new" | "history" | "compare" | "records";
 type RecordsFormatTab = "hyrox" | "tryka" | "custom";
@@ -92,6 +122,14 @@ const billingRefreshAttempts = 6;
 const billingRefreshDelayMs = 1600;
 const onboardingDismissedKey = "ocht.onboardingDismissed";
 const beginnerGuideDismissedKey = "ocht.beginnerGuideDismissed";
+const UNDO_DELETE_MS = 5000;
+
+type PendingDelete = {
+  // One delete, or a batch (e.g. removing duplicate saves), undone together.
+  items: { report: SavedReport; index: number }[];
+  remote: boolean;
+  timer: number;
+};
 const hasGeneratedReportKey = "ocht.hasGeneratedReport";
 
 function buildUserDefaultPreset(user: AuthUser | null): ReportPreset {
@@ -157,6 +195,12 @@ export default function Home() {
   const [goal, setGoal] = useState(initialEmptyReportPreset.goal);
   const [targetTime, setTargetTime] = useState(initialEmptyReportPreset.targetTime);
   const [officialFinishTime, setOfficialFinishTime] = useState("");
+  const [officialRace, setOfficialRace] = useState<RaceEventDraft>(emptyRaceEventDraft);
+  // The saved report on screen, so the share studio can find its patch.
+  const [currentReportId, setCurrentReportId] = useState<string | null>(null);
+  const [recordsView, setRecordsView] = useState<"bests" | "patches" | "tain">("bests");
+  // Reports the athlete said "Not this time" to, for this visit only.
+  const [officialPromptDismissed, setOfficialPromptDismissed] = useState<string[]>([]);
   const [level, setLevel] = useState<Level>(initialEmptyReportPreset.level);
   const [runs, setRuns] = useState(initialEmptyReportPreset.runs);
   const [stationSplits, setStationSplits] = useState(
@@ -168,9 +212,8 @@ export default function Home() {
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>("km");
   const [showHints, setShowHints] = useState(true);
   const [hasGeneratedReportEver, setHasGeneratedReportEver] = useState(false);
-  const [avatarColor, setAvatarColor] = useState("#c8ff2e");
-  const [avatarIcon, setAvatarIcon] = useState("initial");
-  const [authModeParam, setAuthModeParam] = useState<AuthMode | null>(null);
+  const [avatarPatch, setAvatarPatch] = useState<PatchConfig>(DEFAULT_PATCH);
+  const [authRequest, setAuthRequest] = useState<AuthRequest | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [scrollTopBottom, setScrollTopBottom] = useState(22);
   const [savedReports, setSavedReports] = useState<SavedReport[]>([]);
@@ -184,16 +227,25 @@ export default function Home() {
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  // Coming back from Stripe: shown until the athlete moves on, not a toast.
+  const [customUpsellOpen, setCustomUpsellOpen] = useState(false);
+  const [checkoutReturn, setCheckoutReturn] = useState<{
+    phase: CheckoutReturnPhase;
+    returnTo: string | null;
+  } | null>(null);
   const [showSplash, setShowSplash] = useState(true);
-  const [eventsSheetOpen, setEventsSheetOpen] = useState(false);
+  const openLatestOnLoadRef = useRef(false);
+  const pendingDeleteRef = useRef<PendingDelete | null>(null);
   const [viewingSavedReport, setViewingSavedReport] = useState(false);
+  // Races the logbook's "Compare with previous race" asks Compare to open with.
+  const [compareSeed, setCompareSeed] = useState({ a: "", b: "" });
   const reportRef = useRef<HTMLDivElement>(null);
   const activeStationDefinitions =
     raceFormat === "custom"
       ? customStations
       : getRaceFormatStations(raceFormat);
 
-  const fullReportUnlocked = user?.subscription === "ACTIVE";
+  const fullReportUnlocked = hasPremium(user);
 
   const {
     generatingReport,
@@ -202,6 +254,8 @@ export default function Home() {
     showResultsReveal,
     setShowResultsReveal,
     revealIsPb,
+    revealPatch,
+    revealChapters,
     generateAndSaveReport,
   } = useReportGeneration({
     user,
@@ -209,7 +263,8 @@ export default function Home() {
     setSavedReports,
     setToast,
     fullReportUnlocked,
-    onSaved: () => {
+    onSaved: (report) => {
+      setCurrentReportId(report.id);
       setViewingSavedReport(false);
       setActiveTab("new");
       if (!beginnerGuideDismissed) {
@@ -243,12 +298,15 @@ export default function Home() {
         activeStationDefinitions,
         raceFormat,
         officialFinishTime,
+        officialRace.enabled ? officialRace.division : "open",
       ),
     [
       activeStationDefinitions,
       goal,
       targetTime,
       officialFinishTime,
+      officialRace.enabled,
+      officialRace.division,
       level,
       raceFormat,
       runs,
@@ -256,57 +314,83 @@ export default function Home() {
     ],
   );
 
+  const patchCollection = useMemo(() => buildPatchCollection(savedReports), [savedReports]);
+  const tainProgress = useMemo(() => buildTainProgress(savedReports), [savedReports]);
+  // The stitched patch avatar: race-count letters follow the races logged, and
+  // gold thread only shows for Premium.
+  const avatar = useMemo(
+    () =>
+      resolvePatch(avatarPatch, {
+        name: user?.name || user?.email || "",
+        raceCount: savedReports.length,
+        premium: hasPremium(user),
+      }),
+    [avatarPatch, user, savedReports.length],
+  )
+  // The latest chapter the report on screen sealed, for its share poster.
+  const currentSealedChapter = chaptersSealedBy(tainProgress, currentReportId).at(-1) ?? null;
+
+  // "HYROX Glasgow, 1:27:52" for the race behind a patch or chapter.
+  function describeRace(reportId: string) {
+    const report = savedReports.find((item) => item.id === reportId);
+    if (!report) return null;
+    const finish = formatTime(parseTime(report.officialFinishTime) || report.finishSeconds);
+    return report.raceEvent
+      ? `${report.raceEvent.series} ${report.raceEvent.name}, ${finish}`
+      : `Training race, ${finish}`;
+  }
+  const currentReport = savedReports.find((report) => report.id === currentReportId) ?? null;
+  const canMarkOfficial = Boolean(
+    currentReport &&
+      !currentReport.raceEvent &&
+      seriesForFormat(currentReport.raceFormat ?? "hyrox") &&
+      !officialPromptDismissed.includes(currentReport.id),
+  );
+
+  function openPatchPanel() {
+    setShowResultsReveal(false);
+    setRecordsView("patches");
+    selectTab("records");
+  }
+
+  // Marks the report on screen as an official race after it was saved.
+  async function markCurrentReportOfficial(raceEvent: RaceEvent) {
+    if (!currentReport) return;
+
+    const updated = user
+      ? await updateRemoteRaceEvent(currentReport.id, raceEvent)
+      : { ...currentReport, raceEvent };
+    const nextReports = savedReports.map((report) =>
+      report.id === currentReport.id
+        ? { ...report, raceEvent: updated.raceEvent ?? raceEvent }
+        : report,
+    );
+
+    if (!user) saveReports(nextReports);
+    setSavedReports(nextReports);
+    setOfficialRace(draftFromRaceEvent(raceEvent));
+
+    const patch = patchForReport(buildPatchCollection(nextReports), currentReport.id);
+    setToast({
+      id: Date.now(),
+      title: "Patch stitched",
+      message: patch
+        ? `${patchTitle(patch)} is patch ${patch.number} on your panel.`
+        : "This race is now marked as official.",
+      tone: "success",
+      action: { label: "See your panel", onAction: openPatchPanel },
+    });
+  }
+
   const latestScore = useMemo(() => {
     if (savedReports.length === 0) return undefined;
     const r = savedReports[0];
     try {
-      const a = buildAnalysis(
-        r.goal,
-        r.targetTime,
-        r.level,
-        r.runs,
-        r.stationSplits,
-        r.stationDefinitions ?? getRaceFormatStations(r.raceFormat ?? "hyrox"),
-        r.raceFormat ?? "hyrox",
-        r.officialFinishTime ?? "",
-      );
+      const a = analysisForReport(r);
       return calculateRaceReadiness(a).overall;
     } catch {
       return undefined;
     }
-  }, [savedReports]);
-
-  const formatPBs = useMemo(() => {
-    const byFormat = new Map<string, SavedReport[]>();
-    for (const r of savedReports) {
-      const key = r.raceFormat ?? "hyrox";
-      const group = byFormat.get(key) ?? [];
-      group.push(r);
-      byFormat.set(key, group);
-    }
-    return [...byFormat.entries()].map(([format, reports]) => {
-      const byTime = [...reports].sort((a, b) => a.finishSeconds - b.finishSeconds);
-      const top3 = byTime.slice(0, 3).map((report, idx) => {
-        const runSecs = report.runs.map(parseTime).filter((n) => n > 0);
-        const bestRunSec = runSecs.length ? Math.min(...runSecs) : null;
-
-        const stationDefs = report.stationDefinitions ?? stations;
-        const stationEntries = Object.entries(report.stationSplits)
-          .map(([key, val]) => ({ key, sec: parseTime(val) }))
-          .filter((e) => e.sec > 0);
-        const bestStationEntry = stationEntries.length
-          ? stationEntries.reduce((a, b) => (a.sec < b.sec ? a : b))
-          : null;
-        const bestStationLabel = bestStationEntry
-          ? (stationDefs.find((s) => s.key === bestStationEntry.key)?.label ?? bestStationEntry.key)
-          : null;
-        const bestStationTime = bestStationEntry?.sec ?? null;
-
-        return { report, rank: (idx + 1) as 1 | 2 | 3, bestRunSec, bestStationLabel, bestStationTime };
-      });
-
-      return { format, top3, count: reports.length };
-    });
   }, [savedReports]);
 
   function updateRun(index: number, value: string) {
@@ -414,6 +498,8 @@ export default function Home() {
     setGoal(nextPreset.goal);
     setTargetTime(nextPreset.targetTime);
     setOfficialFinishTime("");
+    setOfficialRace(emptyRaceEventDraft);
+    setCurrentReportId(null);
     setLevel(nextPreset.level);
     setRuns(nextPreset.runs);
     setStationSplits(nextPreset.stationSplits);
@@ -446,12 +532,7 @@ export default function Home() {
         feature: "custom_format",
         signed_in: Boolean(user),
       });
-      setToast({
-        id: Date.now(),
-        title: "Custom formats are paid",
-        message: "Unlock Ocht premium to build and save custom race formats.",
-        tone: "error",
-      });
+      setCustomUpsellOpen(true);
       return;
     }
 
@@ -517,7 +598,7 @@ export default function Home() {
 
           if (
             expectedPaidAccess === undefined ||
-            Boolean(syncedUser.subscription === "ACTIVE") === expectedPaidAccess
+            hasPremium(syncedUser) === expectedPaidAccess
           ) {
             return true;
           }
@@ -529,7 +610,7 @@ export default function Home() {
 
         if (
           expectedPaidAccess === undefined ||
-          Boolean(currentUser?.subscription === "ACTIVE") === expectedPaidAccess
+          hasPremium(currentUser) === expectedPaidAccess
         ) {
           return true;
         }
@@ -545,64 +626,50 @@ export default function Home() {
     return false;
   }
 
+  // Failures throw back to the auth dialog, which shows them beside the form;
+  // success plays the dialog's welcome orbit instead of a toast.
   async function handleLogin(input: AuthFormInput) {
-    try {
-      const authenticatedUser = await logIn(input);
+    const authenticatedUser = await logIn(input);
 
-      setUser(authenticatedUser);
-      setLevel(authenticatedUser.defaultLevel);
-      await refreshRemoteReports();
-      setToast({
-        id: Date.now(),
-        title: "Signed in",
-        message: "Your reports will now save to your account.",
-        tone: "success",
-      });
-      trackEvent("login_completed", {
-        premium: authenticatedUser.subscription === "ACTIVE",
-      });
-    } catch (error) {
-      setToast({
-        id: Date.now(),
-        title: "Sign in failed",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Ocht could not sign you in.",
-        tone: "error",
-      });
-    }
+    setUser(authenticatedUser);
+    setLevel(authenticatedUser.defaultLevel);
+    trackEvent("login_completed", {
+      premium: hasPremium(authenticatedUser),
+    });
+    await refreshReportsAfterAuth();
   }
 
   async function handleSignup(input: AuthFormInput) {
-    try {
-      const authenticatedUser = await signUp(input);
+    const authenticatedUser = await signUp(input);
 
-      setUser(authenticatedUser);
-      setLevel(authenticatedUser.defaultLevel);
+    setUser(authenticatedUser);
+    setLevel(authenticatedUser.defaultLevel);
+    trackEvent("signup_completed");
+    await refreshReportsAfterAuth();
+  }
+
+  // Signed in either way; a reports hiccup shouldn't read as a failed login.
+  async function refreshReportsAfterAuth() {
+    try {
       await refreshRemoteReports();
+    } catch {
       setToast({
         id: Date.now(),
-        title: "Account created",
-        message: "Your future reports will save to your Ocht account.",
-        tone: "success",
-      });
-      trackEvent("signup_completed");
-    } catch (error) {
-      setToast({
-        id: Date.now(),
-        title: "Account not created",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Ocht could not create this account.",
+        title: "Reports not loaded",
+        message: "You're signed in, but your saved reports didn't load. Refresh to try again.",
         tone: "error",
       });
     }
   }
 
-  async function handleStartCheckout() {
-    if (!user) {
+  function handleStartCheckout() {
+    return startCheckoutFlow(Boolean(user));
+  }
+
+  // `signedIn` comes from the caller: right after joining, `user` in this
+  // closure is still the signed-out value.
+  async function startCheckoutFlow(signedIn: boolean) {
+    if (!signedIn) {
       setToast({
         id: Date.now(),
         title: "Sign in required",
@@ -729,6 +796,24 @@ export default function Home() {
       raceFormat,
     });
 
+    const official = raceEventFromDraft(
+      officialRace,
+      raceFormat,
+      new Date().toISOString().slice(0, 10),
+    );
+
+    if (official.error) {
+      setFieldErrors({ ...validation.fieldErrors, officialRace: official.error });
+      setValidationErrors([...validation.errors, official.error]);
+      setToast({
+        id: Date.now(),
+        title: "Report not generated",
+        message: official.error,
+        tone: "error",
+      });
+      return;
+    }
+
     if (!validation.valid) {
       setValidationErrors(validation.errors);
       setFieldErrors(validation.fieldErrors);
@@ -754,21 +839,12 @@ export default function Home() {
       raceFormat,
       officialFinishTime,
       trainingContext,
+      raceEvent: official.event,
     });
   }
 
   function loadReport(report: SavedReport) {
-    const loadedAnalysis = buildAnalysis(
-      report.goal,
-      report.targetTime,
-      report.level,
-      report.runs,
-      report.stationSplits,
-      report.stationDefinitions ??
-        getRaceFormatStations(report.raceFormat ?? "hyrox"),
-      report.raceFormat ?? "hyrox",
-      report.officialFinishTime ?? "",
-    );
+    const loadedAnalysis = analysisForReport(report);
 
     setRaceFormat(report.raceFormat ?? "hyrox");
     if (report.raceFormat === "custom" && report.stationDefinitions) {
@@ -777,6 +853,8 @@ export default function Home() {
     setGoal(report.goal);
     setTargetTime(report.targetTime);
     setOfficialFinishTime(report.officialFinishTime ?? "");
+    setOfficialRace(draftFromRaceEvent(report.raceEvent));
+    setCurrentReportId(report.id);
     setLevel(report.level);
     setRuns(report.runs);
     setStationSplits(report.stationSplits);
@@ -796,33 +874,118 @@ export default function Home() {
     });
   }
 
-  async function deleteReport(reportId: string) {
-    if (user) {
-      try {
-        await deleteRemoteReport(reportId);
-      } catch (error) {
-        setToast({
-          id: Date.now(),
-          title: "Report not deleted",
-          message:
-            error instanceof Error
-              ? error.message
-              : "The server could not delete this report.",
-          tone: "error",
-        });
-        return;
+  // Deleting is undoable: the report leaves the list at once and an Undo
+  // toast is offered. Signed-in deletes only reach the server once the undo
+  // window closes, so closing the tab early keeps the report rather than
+  // losing it. Guests' local storage updates immediately and Undo restores it.
+  async function commitRemoteDelete(pending: PendingDelete) {
+    try {
+      for (const item of pending.items) {
+        await deleteRemoteReport(item.report.id);
       }
+      trackEvent("saved_report_deleted", {
+        signed_in: true,
+        count: pending.items.length,
+      });
+    } catch (error) {
+      restoreReport(pending);
+      setToast({
+        id: Date.now(),
+        title: "Report not deleted",
+        message:
+          error instanceof Error
+            ? error.message
+            : "The server could not delete this report.",
+        tone: "error",
+      });
+    }
+  }
+
+  function flushPendingDelete() {
+    const pending = pendingDeleteRef.current;
+    if (!pending) {
+      return;
+    }
+    window.clearTimeout(pending.timer);
+    pendingDeleteRef.current = null;
+    if (pending.remote) {
+      void commitRemoteDelete(pending);
+    }
+  }
+
+  function restoreReport(pending: PendingDelete) {
+    setSavedReports((current) => {
+      const next = [...current];
+      // Re-insert in original order so each lands back at its old position.
+      for (const item of [...pending.items].sort((a, b) => a.index - b.index)) {
+        if (next.some((report) => report.id === item.report.id)) {
+          continue;
+        }
+        next.splice(Math.min(item.index, next.length), 0, item.report);
+      }
+      if (!pending.remote) {
+        saveReports(next);
+      }
+      return next;
+    });
+  }
+
+  function deleteReports(reportIds: string[], kind: "race" | "duplicates" = "race") {
+    flushPendingDelete();
+
+    const ids = new Set(reportIds);
+    const items = savedReports
+      .map((report, index) => ({ report, index }))
+      .filter((item) => ids.has(item.report.id));
+    if (items.length === 0) {
+      return;
     }
 
-    const nextReports = savedReports.filter((report) => report.id !== reportId);
+    const nextReports = savedReports.filter((report) => !ids.has(report.id));
+    const remote = Boolean(user);
 
     setSavedReports(nextReports);
-
-    if (!user) {
+    if (!remote) {
       saveReports(nextReports);
+      trackEvent("saved_report_deleted", { signed_in: false, count: items.length });
     }
-    trackEvent("saved_report_deleted", {
-      signed_in: Boolean(user),
+
+    const pending: PendingDelete = {
+      items,
+      remote,
+      timer: window.setTimeout(() => {
+        if (pendingDeleteRef.current === pending) {
+          pendingDeleteRef.current = null;
+          if (remote) {
+            void commitRemoteDelete(pending);
+          }
+        }
+      }, UNDO_DELETE_MS),
+    };
+    pendingDeleteRef.current = pending;
+
+    setToast({
+      id: Date.now(),
+      title: kind === "duplicates" ? "Duplicates removed" : "Report deleted",
+      message:
+        kind === "duplicates"
+          ? `${items.length} duplicate ${items.length === 1 ? "save" : "saves"} removed from your history.`
+          : items.length === 1
+            ? `${formatTime(items[0].report.finishSeconds)} race removed from your history.`
+            : `${formatTime(items[0].report.finishSeconds)} race and its ${items.length - 1} duplicate ${items.length === 2 ? "save" : "saves"} removed.`,
+      tone: "success",
+      action: {
+        label: "Undo",
+        onAction: () => {
+          if (pendingDeleteRef.current !== pending) {
+            return;
+          }
+          window.clearTimeout(pending.timer);
+          pendingDeleteRef.current = null;
+          restoreReport(pending);
+          setToast(null);
+        },
+      },
     });
   }
 
@@ -848,12 +1011,18 @@ export default function Home() {
 
     if (experienced) {
       setHasGeneratedReportEver(true);
-      // Returning users start with the beginner hints collapsed.
+    }
+
+    // A saved choice (Settings › Appearance) wins; otherwise returning users
+    // start with the beginner hints collapsed.
+    const savedHints = readShowHints();
+    if (savedHints !== null) {
+      setShowHints(savedHints);
+    } else if (experienced) {
       setShowHints(false);
     }
 
-    setAvatarColor(readAvatarColor());
-    setAvatarIcon(readAvatarIcon());
+    setAvatarPatch(readAvatarPatch());
 
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get("tab");
@@ -861,7 +1030,24 @@ export default function Home() {
       setActiveTab(tabParam);
       window.history.replaceState({}, "", window.location.pathname);
     }
+
+    // /app?open=latest (e.g. "View archetype" after a live race) opens the
+    // newest saved report once the saved list has loaded.
+    if (params.get("open") === "latest") {
+      openLatestOnLoadRef.current = true;
+      window.history.replaceState({}, "", window.location.pathname);
+    }
   }, []);
+
+  useEffect(() => {
+    if (openLatestOnLoadRef.current && savedReports[0]) {
+      openLatestOnLoadRef.current = false;
+      loadReport(savedReports[0]);
+    }
+    // loadReport is a plain function re-created each render; this only needs
+    // to react to the saved list arriving.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedReports]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -873,7 +1059,7 @@ export default function Home() {
     }
 
     if (authParam === "login" || authParam === "signup") {
-      setAuthModeParam(authParam);
+      setAuthRequest({ mode: authParam, intent: null, id: Date.now() });
     }
 
     if (sampleParam || authParam) {
@@ -952,35 +1138,12 @@ export default function Home() {
       trackEvent("checkout_returned", {
         status: "success",
       });
-      setToast({
-        id: Date.now(),
-        title: "Checkout complete",
-        message: "Checking your paid access now.",
-        tone: "success",
-      });
+      setCheckoutReturn({ phase: "confirming", returnTo });
       void pollAccountStatus(true)
         .then((confirmed) => {
-          if (confirmed) {
-            setToast({
-              id: Date.now(),
-              title: "Premium unlocked",
-              message: "Your paid access is active.",
-              tone: "success",
-            });
-          } else {
-            setToast({
-              id: Date.now(),
-              title: "Still confirming your subscription",
-              message:
-                "Stripe is taking a bit longer than usual. Refresh in a moment if this doesn't update on its own.",
-              tone: "error",
-            });
-          }
+          setCheckoutReturn({ phase: confirmed ? "success" : "slow", returnTo });
         })
-        .finally(() => {
-          setBillingLoading(false);
-          goToReturnDestination();
-        });
+        .finally(() => setBillingLoading(false));
       window.history.replaceState({}, "", window.location.pathname);
     }
 
@@ -988,14 +1151,8 @@ export default function Home() {
       trackEvent("checkout_returned", {
         status: "cancelled",
       });
-      setToast({
-        id: Date.now(),
-        title: "Checkout cancelled",
-        message: "Your report is unchanged.",
-        tone: "error",
-      });
+      setCheckoutReturn({ phase: "cancelled", returnTo });
       window.history.replaceState({}, "", window.location.pathname);
-      goToReturnDestination();
     }
 
     if (checkoutStatus === "billing") {
@@ -1099,6 +1256,14 @@ export default function Home() {
     void loadStravaProfile();
   }, [user]);
 
+  // The button hides itself once the page is back at the top, so focus moves
+  // to the start of the content instead of staying on a hidden control.
+  function scrollToTop() {
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    document.getElementById("main-content")?.focus({ preventScroll: true });
+  }
+
   useEffect(() => {
     function handleScroll() {
       const footer = document.querySelector<HTMLElement>(".site-footer");
@@ -1121,7 +1286,8 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!toast) {
+    // Errors stay until dismissed or replaced; only confirmations auto-clear.
+    if (!toast || toast.tone === "error") {
       return;
     }
 
@@ -1146,92 +1312,33 @@ export default function Home() {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [demoOpen]);
 
-  useEffect(() => {
-    if (!eventsSheetOpen) {
-      return;
-    }
-
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setEventsSheetOpen(false);
-      }
-    }
-
-    window.addEventListener("keydown", closeOnEscape);
-
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [eventsSheetOpen]);
 
   return (
-    <main>
-      <header className="site-header">
-        <Link className="site-header__brand" href="/" aria-label="Ocht home">
-          <OchtShield className="site-header__shield" size={26} />
-          <span className="site-header__wordmark">
-            ocht<em>.</em>
-          </span>
-        </Link>
-        {process.env.NODE_ENV !== "production" && <DevModeBadge />}
-        <nav className="site-header__nav" aria-label="Race calendar and guides">
-          <UpcomingEventsMenu />
-          <Link className="site-header__nav-link" href="/what-is-hyrox">
-            HYROX
-          </Link>
-          <Link className="site-header__nav-link" href="/what-is-tryka">
-            TRYKA
-          </Link>
-          <Link className="site-header__nav-link" href="/hyrox-pacing-calculator">
-            Pacing calculator
-          </Link>
-        </nav>
-        <div className="site-header__actions">
-          <AuthPanel
-            user={user}
-            loading={authLoading || reportsLoading}
-            distanceUnit={distanceUnit}
-            onDistanceUnitChange={setDistanceUnit}
-            avatarColor={avatarColor}
-            avatarIcon={avatarIcon}
-            onLogin={handleLogin}
-            onSignup={handleSignup}
-            initialMode={authModeParam}
-          />
-        </div>
-      </header>
-
-      {activeTab === "new" ? (
-        <Hero
-          showBeginnerGuide={!beginnerGuideDismissed}
-          showHints={showHints}
-          onAnalyse={handleCreateOnboardingReport}
-          onLoadSample={() =>
-            applyReportPreset(sampleReportPreset)
-          }
-          onShowDemo={() => {
-            setDemoOpen(true);
-            trackEvent("beginner_demo_opened");
-          }}
-          onDismissGuide={() => dismissBeginnerGuide()}
-          onShowHintsChange={setShowHints}
-        />
-      ) : null}
-
-      {user && !onboardingDismissed ? (
-        <OnboardingChecklist
-          user={user}
-          savedReportCount={savedReports.length}
-          billingLoading={billingLoading}
-          onCreateReport={handleCreateOnboardingReport}
-          onResendVerification={handleResendVerification}
-          onStartCheckout={handleStartCheckout}
-          onDismiss={dismissOnboarding}
-        />
-      ) : null}
-
-      <section className="workspace">
+    <>
+      {process.env.NODE_ENV !== "production" && <DevModeBadge />}
+      <SiteHeader
+        brandHref="/app"
+        actions={
+          <>
+            <UpcomingEventsMenu />
+            <AuthPanel
+              user={user}
+              loading={authLoading || reportsLoading}
+              distanceUnit={distanceUnit}
+              onDistanceUnitChange={setDistanceUnit}
+              avatar={avatar}
+              onLogin={handleLogin}
+              onSignup={handleSignup}
+              authRequest={authRequest}
+              onStartTrial={() => startCheckoutFlow(true)}
+            />
+          </>
+        }
+      >
         <nav className="tab-bar" aria-label="Report navigation">
           <button
             className={activeTab === "new" ? "tab-bar__tab is-active" : "tab-bar__tab"}
+            aria-current={activeTab === "new" ? "page" : undefined}
             type="button"
             onClick={() => selectTab("new")}
           >
@@ -1253,6 +1360,7 @@ export default function Home() {
             className={
               activeTab === "history" ? "tab-bar__tab is-active" : "tab-bar__tab"
             }
+            aria-current={activeTab === "history" ? "page" : undefined}
             type="button"
             onClick={() => {
               selectTab("history");
@@ -1276,7 +1384,9 @@ export default function Home() {
               <path d="M3 9h18M9 21V9" />
             </svg>
             <span className="tab-bar__label">Progress</span>
-            {savedReports.length > 0 ? <span>{savedReports.length}</span> : null}
+            {savedReports.length > 0 ? (
+              <span aria-label={`${savedReports.length} saved reports`}>{savedReports.length}</span>
+            ) : null}
           </button>
           <Link
             href="/app/live"
@@ -1296,6 +1406,7 @@ export default function Home() {
             className={
               activeTab === "compare" ? "tab-bar__tab is-active" : "tab-bar__tab"
             }
+            aria-current={activeTab === "compare" ? "page" : undefined}
             type="button"
             onClick={() => {
               selectTab("compare");
@@ -1323,6 +1434,7 @@ export default function Home() {
             className={
               activeTab === "records" ? "tab-bar__tab is-active" : "tab-bar__tab"
             }
+            aria-current={activeTab === "records" ? "page" : undefined}
             type="button"
             onClick={() => {
               selectTab("records");
@@ -1348,9 +1460,58 @@ export default function Home() {
             <span className="tab-bar__label">Records</span>
           </button>
         </nav>
+      </SiteHeader>
+    <main id="main-content" tabIndex={-1}>
+
+      {/* Wait for the session so returning athletes never see the hero flash and collapse. */}
+      {!authLoading && activeTab === "new" && !(isExperiencedUser && savedReports[0]) ? (
+        <Hero
+          showHints={showHints}
+          onAnalyse={handleCreateOnboardingReport}
+          onLoadSample={() =>
+            applyReportPreset(sampleReportPreset)
+          }
+          onShowHintsChange={(show) => {
+            setShowHints(show);
+            persistShowHints(show);
+          }}
+        />
+      ) : null}
+
+      {user?.subscription === "PAST_DUE" ? (
+        <section className="past-due-banner" role="status" aria-labelledby="past-due-title">
+          <div>
+            <strong id="past-due-title">Your last Premium payment didn&apos;t go through</strong>
+            <p>Update your card to keep your race plan and gold thread. Nothing is lost while you sort it.</p>
+          </div>
+          <a className="btn btn--cut btn--sm past-due-banner__cta" href="/settings?section=billing">
+            Update payment
+          </a>
+        </section>
+      ) : null}
+
+      {!authLoading && user && !onboardingDismissed ? (
+        <OnboardingChecklist
+          user={user}
+          savedReportCount={savedReports.length}
+          billingLoading={billingLoading}
+          onCreateReport={handleCreateOnboardingReport}
+          onResendVerification={handleResendVerification}
+          onStartCheckout={handleStartCheckout}
+          onDismiss={dismissOnboarding}
+        />
+      ) : null}
+
+      <section className="workspace">
 
         {activeTab === "new" ? (
           <>
+            {isExperiencedUser && savedReports[0] && !viewingSavedReport ? (
+              <ResumeStrip
+                report={savedReports[0]}
+                onOpenReport={() => loadReport(savedReports[0])}
+              />
+            ) : null}
             {viewingSavedReport ? null : (
               <SplitForm
                 raceFormat={raceFormat}
@@ -1363,17 +1524,30 @@ export default function Home() {
                 goal={goal}
                 targetTime={targetTime}
                 officialFinishTime={officialFinishTime}
+                officialRace={officialRace}
+                onOfficialRaceChange={setOfficialRace}
                 level={level}
                 runs={runs}
                 stationDefinitions={activeStationDefinitions}
                 stationSplits={stationSplits}
                 trainingContext={trainingContext}
                 stravaConnected={stravaConnected}
+                livePreview={preview}
                 errors={validationErrors}
                 fieldErrors={fieldErrors}
                 customTemplates={customTemplates}
                 onRaceFormatChange={applyRaceFormat}
                 onCustomFormatClick={activateCustomFormat}
+                showCustomUpsell={customUpsellOpen && !fullReportUnlocked}
+                onUnlockCustom={() => {
+                  setCustomUpsellOpen(false);
+                  if (user) {
+                    void handleStartCheckout();
+                  } else {
+                    setAuthRequest({ mode: "signup", intent: "checkout", id: Date.now() });
+                  }
+                }}
+                onDismissCustomUpsell={() => setCustomUpsellOpen(false)}
                 onAddRun={addRunSplit}
                 onRemoveRun={removeRunSplit}
                 onAddCustomStation={addCustomStation}
@@ -1436,21 +1610,42 @@ export default function Home() {
             ) : null}
 
             <div ref={reportRef} className="report-anchor">
+              {hasReportInput && canMarkOfficial && currentReport ? (
+                <OfficialRaceCard
+                  key={currentReport.id}
+                  raceFormat={currentReport.raceFormat ?? "hyrox"}
+                  suggestedDate={currentReport.createdAt.slice(0, 10)}
+                  onSave={markCurrentReportOfficial}
+                  onDismiss={() =>
+                    setOfficialPromptDismissed((ids) => [...ids, currentReport.id])
+                  }
+                />
+              ) : null}
               {hasReportInput ? (
                 <ReportPanel
                   analysis={activeAnalysis}
                   distanceUnit={distanceUnit}
                   athleteName={user?.name ?? ""}
-                  avatarColor={avatarColor}
-                  avatarIcon={avatarIcon}
+                  avatar={avatar}
                   hasGeneratedReport={Boolean(analysis)}
                   fullReportUnlocked={fullReportUnlocked}
-                  canStartCheckout={Boolean(user) && !fullReportUnlocked}
+                  signedIn={Boolean(user)}
                   billingLoading={billingLoading}
                   showHints={showHints}
                   savedReports={savedReports}
                   onStartCheckout={handleStartCheckout}
+                  onJoinThenUnlock={() =>
+                    setAuthRequest({ mode: "signup", intent: "checkout", id: Date.now() })
+                  }
                   trainingContext={trainingContext}
+                  patchCollection={patchCollection}
+                  currentPatch={patchForReport(patchCollection, currentReportId)}
+                  sealedChapter={currentSealedChapter}
+                  sealedChapterIndex={
+                    currentSealedChapter ? tainProgress.chapters.indexOf(currentSealedChapter) : 0
+                  }
+                  chapterRace={currentReportId ? describeRace(currentReportId) : null}
+                  tainEarnedCount={tainProgress.earnedCount}
                 />
               ) : (
                 <div className="empty-state empty-state--report">
@@ -1462,15 +1657,6 @@ export default function Home() {
                     Add a target, run splits and station times to unlock the math
                     engine, race flow, archetype, roxzone, readiness and leaks.
                   </p>
-                  <button
-                    className="btn btn--primary btn--cut"
-                    type="button"
-                    onClick={() =>
-                      applyReportPreset(sampleReportPreset)
-                    }
-                  >
-                    Load sample race
-                  </button>
                 </div>
               )}
             </div>
@@ -1478,63 +1664,76 @@ export default function Home() {
         ) : activeTab === "history" ? (
           <>
             <ProgressDashboard reports={savedReports} />
-            <ReportHistory
+            <StationTrends reports={savedReports} />
+            <RaceLogbook
               reports={savedReports}
               storageLabel={
                 user ? "Saved to your account" : "Saved in this browser"
               }
               loading={reportsLoading}
               onLoadReport={loadReport}
-              onDeleteReport={deleteReport}
+              onDeleteRace={(ids) => deleteReports(ids, "race")}
+              onRemoveDuplicates={(ids) => deleteReports(ids, "duplicates")}
+              onCompare={(previous, report) => {
+                setCompareSeed({ a: previous.id, b: report.id });
+                selectTab("compare");
+              }}
             />
           </>
         ) : activeTab === "records" ? (
           <div className="records-tab">
-            {formatPBs.length > 0 && (
-              <div className="settings-pb-hero">
-                {formatPBs.map(({ format, top3, count }) => (
-                  <div key={format}>
-                    <div className="settings-pb-hero__format-label">
-                      {raceFormatLabels[format as RaceFormat] ?? format}
-                    </div>
-                    <div className="settings-pb-hero__podium">
-                      {top3.map(({ report, rank, bestRunSec, bestStationLabel, bestStationTime }) => (
-                        <button
-                          key={rank}
-                          type="button"
-                          className={`settings-pb-hero__entry settings-pb-hero__entry--rank${rank}`}
-                          onClick={() => setSelectedPbReport(report)}
-                          aria-label={`View archetype for ${rank === 1 ? "1st" : rank === 2 ? "2nd" : "3rd"} place result`}
-                        >
-                          <PBTrophyBadge rank={rank} size={80} />
-                          <p className="settings-pb-hero__time">{formatTime(report.finishSeconds)}</p>
-                          <p className="settings-pb-hero__meta">
-                            {new Date(report.createdAt).toLocaleDateString(undefined, {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}
-                          </p>
-                          {(bestRunSec !== null || bestStationLabel !== null) && (
-                            <p className="settings-pb-hero__meta">
-                              {bestRunSec !== null && <>Run {formatTime(bestRunSec)}</>}
-                              {bestRunSec !== null && bestStationLabel !== null && <> · </>}
-                              {bestStationLabel !== null && bestStationTime !== null && (
-                                <>{bestStationLabel} {formatTime(bestStationTime)}</>
-                              )}
-                            </p>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="settings-pb-hero__footer">
-                      <span className="settings-pb-hero__count">{count} {count === 1 ? "race" : "races"}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <ArchetypeAchievements reports={savedReports} />
+            <nav className="records-view" aria-label="Records view">
+              {(
+                [
+                  ["bests", "Bests"],
+                  ["patches", "Patches"],
+                  ["tain", "Táin"],
+                ] as const
+              ).map(([view, label]) => (
+                <button
+                  key={view}
+                  type="button"
+                  className={recordsView === view ? "records-view__tab is-active" : "records-view__tab"}
+                  aria-pressed={recordsView === view}
+                  onClick={() => setRecordsView(view)}
+                >
+                  {label}
+                  {view === "tain" && !fullReportUnlocked ? (
+                    <span className="records-view__premium">Premium</span>
+                  ) : null}
+                </button>
+              ))}
+            </nav>
+            {recordsView === "tain" && !fullReportUnlocked ? (
+              <TainLockedPreview
+                progress={tainProgress}
+                signedIn={Boolean(user)}
+                billingLoading={billingLoading}
+                onStartTrial={() => void handleStartCheckout()}
+                onJoinThenUnlock={() =>
+                  setAuthRequest({ mode: "signup", intent: "checkout", id: Date.now() })
+                }
+              />
+            ) : recordsView === "tain" ? (
+              <TainMap
+                progress={tainProgress}
+                describeRace={describeRace}
+                onOpenReport={(reportId) => {
+                  const report = savedReports.find((item) => item.id === reportId);
+                  if (report) loadReport(report);
+                }}
+              />
+            ) : recordsView === "patches" ? (
+              <PatchPanel
+                collection={patchCollection}
+                onOpenReport={(reportId) => {
+                  const report = savedReports.find((item) => item.id === reportId);
+                  if (report) loadReport(report);
+                }}
+                onAddRace={() => selectTab("new")}
+              />
+            ) : (
+            <>
             <nav className="records-tab__format-nav" aria-label="Race format">
               <button
                 type="button"
@@ -1570,7 +1769,7 @@ export default function Home() {
                 Custom
               </button>
             </nav>
-            <PersonalRecords
+            <RecordsBoard
               reports={savedReports.filter((report) => {
                 const format = report.raceFormat ?? "hyrox";
 
@@ -1580,25 +1779,34 @@ export default function Home() {
 
                 return format === recordsFormatTab;
               })}
+              formatLabel={
+                recordsFormatTab === "hyrox"
+                  ? "HYROX"
+                  : recordsFormatTab === "tryka"
+                    ? "TRYKA"
+                    : "Custom"
+              }
+              onSelectReport={setSelectedPbReport}
             />
+            <ArchetypeAchievements reports={savedReports} />
+            </>
+            )}
           </div>
         ) : (
-          <ReportHistory
+          <CompareRaces
+            key={`${compareSeed.a}|${compareSeed.b}`}
             reports={savedReports}
-            storageLabel={user ? "Saved to your account" : "Saved in this browser"}
-            loading={reportsLoading}
-            showComparison
-            onLoadReport={loadReport}
-            onDeleteReport={deleteReport}
+            initialAId={compareSeed.a}
+            initialBId={compareSeed.b}
           />
         )}
       </section>
 
       <button
-        className={`scroll-top ${showScrollTop ? "scroll-top--visible" : ""}`}
+        className={`btn btn--secondary btn--cut scroll-top ${showScrollTop ? "scroll-top--visible" : ""}`}
         type="button"
         style={{ bottom: `${scrollTopBottom}px` }}
-        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        onClick={scrollToTop}
         aria-hidden={!showScrollTop}
         tabIndex={showScrollTop ? 0 : -1}
       >
@@ -1618,13 +1826,69 @@ export default function Home() {
         <ResultsReveal
           analysis={analysis}
           isNewPB={revealIsPb}
-          onClose={() => {
+          patch={revealPatch}
+          chapters={revealChapters}
+          tainLocked={!fullReportUnlocked}
+          onUnlockTain={() => {
             setShowResultsReveal(false);
-            window.requestAnimationFrame(() => {
-              reportRef.current?.scrollIntoView({
-                behavior: "smooth",
-                block: "start",
+            setRecordsView("tain");
+            selectTab("records");
+          }}
+          onViewMap={() => {
+            setShowResultsReveal(false);
+            setRecordsView("tain");
+            selectTab("records");
+          }}
+          onViewPatches={openPatchPanel}
+          onMarkOfficial={
+            canMarkOfficial
+              ? () => {
+                  setShowResultsReveal(false);
+                  window.requestAnimationFrame(() => {
+                    document
+                      .querySelector<HTMLElement>(".official-race-card")
+                      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  });
+                }
+              : undefined
+          }
+          onClose={() => {
+            const doc = document as Document & {
+              startViewTransition?: (callback: () => void) => {
+                finished: Promise<void>;
+              };
+            };
+            const reduceMotion = window.matchMedia(
+              "(prefers-reduced-motion: reduce)",
+            ).matches;
+
+            if (!doc.startViewTransition || reduceMotion) {
+              setShowResultsReveal(false);
+              window.requestAnimationFrame(() => {
+                reportRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
               });
+              return;
+            }
+
+            // Shared-element morph: the reveal's finish time and the cockpit
+            // time carry the same view-transition name (the cockpit only for
+            // the duration of this transition, so the two never coexist).
+            let cockpitTime: HTMLElement | null = null;
+            const transition = doc.startViewTransition(() => {
+              flushSync(() => setShowResultsReveal(false));
+              cockpitTime = document.querySelector<HTMLElement>(
+                ".race-cockpit__hero strong",
+              );
+              cockpitTime?.classList.add("is-finish-morph");
+              reportRef.current?.scrollIntoView({ block: "start" });
+            });
+            transition.finished.finally(() => {
+              (cockpitTime as HTMLElement | null)?.classList.remove(
+                "is-finish-morph",
+              );
             });
           }}
           onViewArchetype={() => {
@@ -1638,10 +1902,38 @@ export default function Home() {
           }}
         />
       ) : null}
-      {eventsSheetOpen ? (
-        <EventsSheet onClose={() => setEventsSheetOpen(false)} />
-      ) : null}
 
+      {checkoutReturn ? (
+        <CheckoutReturnDialog
+          phase={checkoutReturn.phase}
+          athleteName={user?.name ?? ""}
+          raceCount={patchCollection.patches.length}
+          returnLabel={checkoutReturn.returnTo?.startsWith("/settings") ? "Settings" : null}
+          onContinue={() => {
+            const destination = checkoutReturn.returnTo;
+            setCheckoutReturn(null);
+            if (destination) {
+              window.location.href = destination;
+            } else {
+              document.getElementById("report-plan")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          }}
+          onCheckAgain={() => {
+            const destination = checkoutReturn.returnTo;
+            setCheckoutReturn({ phase: "confirming", returnTo: destination });
+            void pollAccountStatus(true)
+              .then((confirmed) =>
+                setCheckoutReturn({ phase: confirmed ? "success" : "slow", returnTo: destination }),
+              )
+              .finally(() => setBillingLoading(false));
+          }}
+          onClose={() => {
+            const destination = checkoutReturn.returnTo;
+            setCheckoutReturn(null);
+            if (destination) window.location.href = destination;
+          }}
+        />
+      ) : null}
       <Toast toast={toast} onDismiss={() => setToast(null)} />
       {demoOpen ? (
         <DemoModal
@@ -1651,25 +1943,9 @@ export default function Home() {
         />
       ) : null}
       {selectedPbReport && (() => {
-        const analysis = buildAnalysis(
-          selectedPbReport.goal,
-          selectedPbReport.targetTime,
-          selectedPbReport.level,
-          selectedPbReport.runs,
-          selectedPbReport.stationSplits,
-          selectedPbReport.stationDefinitions ?? stations,
-          selectedPbReport.raceFormat ?? "hyrox",
-          selectedPbReport.officialFinishTime ?? "",
-        );
+        const analysis = analysisForReport(selectedPbReport);
         return (
-          <div
-            className="pb-archetype-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Athlete archetype"
-            onClick={(e) => { if (e.target === e.currentTarget) setSelectedPbReport(null); }}
-          >
-            <div className="pb-archetype-modal__panel">
+          <PbArchetypeModal onClose={() => setSelectedPbReport(null)}>
               <div className="pb-archetype-modal__header">
                 <p className="pb-archetype-modal__date">
                   {new Date(selectedPbReport.createdAt).toLocaleDateString(undefined, {
@@ -1686,10 +1962,36 @@ export default function Home() {
                 </button>
               </div>
               <AthleteArchetypeCard analysis={analysis} />
-            </div>
-          </div>
+          </PbArchetypeModal>
         );
       })()}
     </main>
+    </>
+  );
+}
+
+// Keyboard-safe shell for the PB archetype modal: focus moves in on open,
+// stays trapped while open, Escape closes, and focus returns to the PB row.
+function PbArchetypeModal({
+  onClose,
+  children,
+}: {
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, onClose);
+
+  return (
+    <div
+      ref={dialogRef}
+      className="pb-archetype-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Athlete archetype"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="pb-archetype-modal__panel">{children}</div>
+    </div>
   );
 }

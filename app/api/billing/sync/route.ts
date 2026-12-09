@@ -13,7 +13,8 @@ import { guardBrowserMutation } from "@/lib/security";
 export async function POST(request: NextRequest) {
   const guardResponse = await guardBrowserMutation(request, {
     key: "billing-sync",
-    limit: 8,
+    // One return from checkout polls up to 6 times; leave room for a refresh.
+    limit: 20,
     windowMs: 15 * 60 * 1000,
   });
 

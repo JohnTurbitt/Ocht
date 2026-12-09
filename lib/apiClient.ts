@@ -1,14 +1,17 @@
 import { Level, Station, StationKey } from "./analysis";
+import type { RaceEvent } from "./raceEvent";
 import { RaceFormat } from "./raceFormats";
 import { SavedReport } from "./reportStorage";
 import { TrainingContext } from "./trainingContext";
+import type { PlanPrice } from "./premium";
+import type { SubscriptionStatus } from "./billing";
 
 export type AuthUser = {
   id: string;
   email: string;
   emailVerified: boolean;
   name: string | null;
-  subscription: "FREE" | "ACTIVE" | "PAST_DUE" | "CANCELED";
+  subscription: SubscriptionStatus;
   defaultLevel: Level;
   defaultTargetTime: string;
   createdAt: string;
@@ -35,6 +38,8 @@ export type ReportRequestInput = {
   stationDefinitions?: Station[];
   stationSplits: Record<StationKey, string>;
   trainingContext?: TrainingContext;
+  raceEvent?: RaceEvent;
+  officialFinishTime?: string;
 };
 
 async function readApiResponse<T>(response: Response): Promise<T> {
@@ -177,6 +182,18 @@ export async function saveRemoteReport(input: ReportRequestInput) {
   return body.report;
 }
 
+// Marks a saved report as an official race (or clears it with null).
+export async function updateRemoteRaceEvent(reportId: string, raceEvent: RaceEvent | null) {
+  const response = await fetch(`/api/reports/${reportId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ raceEvent }),
+  });
+  const body = await readApiResponse<{ report: SavedReport }>(response);
+
+  return body.report;
+}
+
 export async function deleteRemoteReport(reportId: string) {
   const response = await fetch(`/api/reports/${reportId}`, { method: "DELETE" });
 
@@ -187,6 +204,11 @@ export async function deleteAccount() {
   const response = await fetch("/api/auth/me", { method: "DELETE" });
 
   await readApiResponse<{ ok: true }>(response);
+}
+
+export async function getPlanPrice() {
+  const response = await fetch("/api/billing/price");
+  return readApiResponse<{ price: PlanPrice | null; trialDays: number }>(response);
 }
 
 export async function startCheckout(returnTo?: string) {

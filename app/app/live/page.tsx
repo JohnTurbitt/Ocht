@@ -10,6 +10,7 @@ import { ResultsReveal } from "@/components/ResultsReveal";
 import {
   LiveSessionDraft,
   LiveSessionFormat,
+  buildSegmentSequence,
   clearDraft,
   loadDraft,
 } from "@/lib/liveSession";
@@ -20,6 +21,7 @@ import { SavedReport, loadSavedReports } from "@/lib/reportStorage";
 import { emptyTrainingContext } from "@/lib/trainingContext";
 import { Toast, ToastMessage } from "@/components/Toast";
 import { useReportGeneration } from "@/lib/hooks/useReportGeneration";
+import { hasPremium } from "@/lib/premium";
 
 type Stage = "setup" | "tracking";
 
@@ -42,7 +44,7 @@ export default function LiveSessionPage() {
     null,
   );
 
-  const fullReportUnlocked = user?.subscription === "ACTIVE";
+  const fullReportUnlocked = hasPremium(user);
 
   const {
     generatingReport,
@@ -92,10 +94,7 @@ export default function LiveSessionPage() {
   }, []);
 
   // On load, offer to resume an interrupted session rather than silently
-  // discarding it — the same check the old embedded startLiveSession() did,
-  // relocated to this page's mount instead of a button click. The decision
-  // itself is deferred to the LiveConfirmModal below rather than decided
-  // synchronously here.
+  // discarding it. The choice is made in the LiveConfirmModal below.
   useEffect(() => {
     const existingDraft = loadDraft();
 
@@ -171,22 +170,42 @@ export default function LiveSessionPage() {
           }}
           onViewArchetype={() => {
             setShowResultsReveal(false);
-            router.push("/app?tab=new");
+            router.push("/app?open=latest");
           }}
         />
       ) : null}
-      {toast ? <Toast toast={toast} onDismiss={() => setToast(null)} /> : null}
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
 
       {resumePrompt ? (
         <LiveConfirmModal
           title="Unfinished session"
-          body="You have an unfinished live session in progress. Resume it, or start a new session and discard it?"
-          primaryLabel="Resume session"
+          body={describeDraft(resumePrompt)}
+          primaryLabel={resumeLabel(resumePrompt)}
           onPrimary={handleResumeDraft}
-          secondaryLabel="Start new session"
+          secondaryLabel="Discard & start new"
           onSecondary={handleDiscardDraft}
         />
       ) : null}
     </>
   );
+}
+
+// Tell the athlete exactly what they'd be resuming, so "Resume" vs "Discard"
+// is an informed choice rather than a guess.
+function describeDraft(draft: LiveSessionDraft): string {
+  const sequence = buildSegmentSequence(draft.raceFormat);
+  const done = Math.min(draft.segments.length, sequence.length);
+  const next = sequence[done];
+  const started = new Date(draft.startedAt);
+  const startedText = Number.isNaN(started.getTime())
+    ? ""
+    : ` Started ${started.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}.`;
+  const nextText = next ? ` Next up: ${next.label}.` : " All laps recorded.";
+  return `${done} of ${sequence.length} laps saved.${nextText}${startedText}`;
+}
+
+function resumeLabel(draft: LiveSessionDraft): string {
+  const sequence = buildSegmentSequence(draft.raceFormat);
+  const next = sequence[Math.min(draft.segments.length, sequence.length)];
+  return next ? `Resume at ${next.label}` : "Resume session";
 }

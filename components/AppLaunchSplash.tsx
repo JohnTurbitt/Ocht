@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { OchtOrbit } from "./OchtOrbit";
 
 type AppLaunchSplashProps = {
   ready: boolean;
@@ -13,6 +14,7 @@ type AppLaunchSplashProps = {
 // even when the session resolves instantly.
 const MIN_VISIBLE_MS = 1400;
 const EXIT_MS = 450;
+const SEEN_KEY = "ocht.splashSeen";
 
 export function AppLaunchSplash({ ready, onDone, score, tierLabel }: AppLaunchSplashProps) {
   const [minElapsed, setMinElapsed] = useState(false);
@@ -23,6 +25,21 @@ export function AppLaunchSplash({ ready, onDone, score, tierLabel }: AppLaunchSp
   onDoneRef.current = onDone;
 
   useEffect(() => {
+    // The deliberate minimum is for the first launch in a session; later
+    // visits (tab switches, returning from /app/live) leave as soon as ready.
+    let seen = false;
+    try {
+      seen = window.sessionStorage.getItem(SEEN_KEY) === "1";
+      window.sessionStorage.setItem(SEEN_KEY, "1");
+    } catch {
+      // Storage blocked (private mode): fall back to the full launch timing.
+    }
+
+    if (seen) {
+      setMinElapsed(true);
+      return;
+    }
+
     const timer = window.setTimeout(() => setMinElapsed(true), MIN_VISIBLE_MS);
     return () => window.clearTimeout(timer);
   }, []);
@@ -45,33 +62,7 @@ export function AppLaunchSplash({ ready, onDone, score, tierLabel }: AppLaunchSp
       aria-label="Loading Ocht"
     >
       <div className="app-splash__logo">
-        <span className="app-splash__ring" aria-hidden="true" />
-        <span className="app-splash__ring" aria-hidden="true" />
-        <span className="app-splash__ring" aria-hidden="true" />
-        <svg
-          className="app-splash__shield"
-          width="72"
-          height="88"
-          viewBox="0 0 64 78"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            className="loader-shield-body"
-            d="M32 2L62 16V44C62 60 32 76 32 76C32 76 2 60 2 44V16L32 2Z"
-          />
-          <text
-            className="loader-shield-glyph"
-            x="32"
-            y="56"
-            textAnchor="middle"
-            fontFamily="var(--font-display), sans-serif"
-            fontWeight="900"
-            fontSize="46"
-          >
-            8
-          </text>
-        </svg>
+        <OchtOrbit size={200} />
       </div>
 
       <div className="app-splash__wordmark">
@@ -79,11 +70,14 @@ export function AppLaunchSplash({ ready, onDone, score, tierLabel }: AppLaunchSp
       </div>
       <div className="app-splash__tagline">8 stations · 8 runs · 1 race</div>
 
-      {score !== undefined && tierLabel !== undefined && (
+      {/* The tier row keeps its space while the score loads, so the logo never jumps. */}
+      {score !== undefined && tierLabel !== undefined ? (
         <div className="app-splash__tier" aria-label={`${tierLabel} score ${score}`}>
           <span className="app-splash__tier-label">{tierLabel.toUpperCase()}</span>
           <span className="app-splash__tier-score">{score}</span>
         </div>
+      ) : (
+        <div className="app-splash__tier app-splash__tier--pending" aria-hidden="true" />
       )}
 
       <div className="app-splash__dots" aria-hidden="true">

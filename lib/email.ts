@@ -10,7 +10,7 @@ function getResend() {
   return new Resend(apiKey);
 }
 
-export function getEmailFrom() {
+function getEmailFrom() {
   const from = process.env.EMAIL_FROM;
 
   if (!from) {

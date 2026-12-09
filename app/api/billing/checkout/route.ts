@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  checkoutReturnUrls,
   getCheckoutPriceId,
   getStripe,
   sanitizeReturnPath,
   subscriptionStatusFromStripeSubscriptions,
+  trialDaysForCustomer,
 } from "@/lib/billing";
 import { checkoutError } from "@/lib/apiErrors";
 import { requireCurrentUser } from "@/lib/apiAuth";
 import { logServerError } from "@/lib/logging";
 import { prisma } from "@/lib/prisma";
 import { guardBrowserMutation } from "@/lib/security";
+import { getAppUrl } from "@/lib/appUrl";
 
 export async function POST(request: NextRequest) {
   const guardResponse = await guardBrowserMutation(request, {
@@ -31,17 +34,16 @@ export async function POST(request: NextRequest) {
 
     const stripe = getStripe();
     const priceId = getCheckoutPriceId();
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? request.nextUrl.origin;
+    const appUrl = getAppUrl(request);
     const body = await request.json().catch(() => null);
     const returnTo = sanitizeReturnPath(
       (body as Record<string, unknown> | null)?.returnTo,
       "/",
     );
-    // Checkout always lands back on "/" first — that's the page that knows how to
-    // poll and confirm the new subscription status. It then forwards on to returnTo
-    // once the sync finishes, so a checkout started from Settings ends on Settings.
-    const returnParam =
-      returnTo !== "/" ? `&return_to=${encodeURIComponent(returnTo)}` : "";
+    // Checkout always lands back on /app first: that's the page that polls and
+    // confirms the new subscription. It then forwards on to returnTo once the
+    // sync finishes, so a checkout started from Settings ends on Settings.
+    const returnUrls = checkoutReturnUrls(appUrl, returnTo);
     const databaseUser = await prisma.user.findUnique({
       where: { id: user.id },
       select: {
@@ -103,16 +105,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const trialDays = trialDaysForCustomer(existingSubscriptions.data);
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customerId,
       client_reference_id: databaseUser.id,
       line_items: [{ price: priceId, quantity: 1 }],
-      success_url: `${appUrl}/?checkout=success${returnParam}`,
-      cancel_url: `${appUrl}/?checkout=cancelled${returnParam}`,
+      ...returnUrls,
       metadata: { userId: databaseUser.id },
       subscription_data: {
         metadata: { userId: databaseUser.id },
+        ...(trialDays ? { trial_period_days: trialDays } : {}),
       },
     });
 

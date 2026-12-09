@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { Station, initialStations } from "./analysis";
 import {
+  analysisForReport,
   buildProgressSeries,
+  buildStationTrends,
   groupKeyForReport,
   isNewPersonalBest,
 } from "./progress";
@@ -149,3 +151,58 @@ describe("isNewPersonalBest (standard formats)", () => {
     expect(isNewPersonalBest(prior, 1, "tryka500")).toBe(false);
   });
 });
+
+describe("analysisForReport", () => {
+  it("rebuilds a saved report with its official finish and division", () => {
+    const analysis = analysisForReport(
+      makeReport({
+        id: "doubles",
+        officialFinishTime: "1:20:00",
+        raceEvent: { series: "HYROX", name: "London", date: "2025-11-16", division: "doubles" },
+      }),
+    );
+
+    expect(analysis.targetBasis).toBe("official");
+    expect(analysis.chipFinishSeconds).toBe(4800);
+    expect(analysis.division).toBe("doubles");
+  });
+
+  it("defaults to a solo race without an event", () => {
+    expect(analysisForReport(makeReport({ id: "solo" })).division).toBe("open");
+  });
+});
+
+describe("buildStationTrends", () => {
+  it("lines up each station across races in the same format, oldest first", () => {
+    const reports = [
+      makeReport({ id: "c", createdAt: "2026-03-01T00:00:00.000Z", finishSeconds: 5000, stationSplits: { ...initialStations, sledPush: "4:40" } }),
+      makeReport({ id: "a", createdAt: "2026-01-01T00:00:00.000Z", finishSeconds: 5000, stationSplits: { ...initialStations, sledPush: "5:20" } }),
+      makeReport({ id: "b", createdAt: "2026-02-01T00:00:00.000Z", finishSeconds: 5000, stationSplits: { ...initialStations, sledPush: "5:00" } }),
+    ];
+    const trends = buildStationTrends(reports);
+    const push = trends.find((trend) => trend.key === "sledPush")!;
+
+    expect(push.values).toEqual([320, 300, 280]);
+    expect(push.changeSeconds).toBe(-40);
+    expect(push.bestSeconds).toBe(280);
+  });
+
+  it("needs three races in the same format", () => {
+    expect(buildStationTrends([makeReport({ id: "a" }), makeReport({ id: "b" })])).toEqual([]);
+  });
+});
+
+describe("buildStationTrends with team races", () => {
+  it("leaves doubles out of a solo athlete's station trends", () => {
+    const doubles = { series: "HYROX" as const, name: "London", date: "2025-11-16", division: "doubles" as const };
+    const reports = [
+      makeReport({ id: "d", createdAt: "2026-01-01T00:00:00.000Z", finishSeconds: 4500, raceEvent: doubles, stationSplits: { ...initialStations, sledPush: "2:30" } }),
+      makeReport({ id: "a", createdAt: "2026-02-01T00:00:00.000Z", finishSeconds: 5000, stationSplits: { ...initialStations, sledPush: "5:20" } }),
+      makeReport({ id: "b", createdAt: "2026-03-01T00:00:00.000Z", finishSeconds: 5000, stationSplits: { ...initialStations, sledPush: "5:00" } }),
+      makeReport({ id: "c", createdAt: "2026-04-01T00:00:00.000Z", finishSeconds: 5000, stationSplits: { ...initialStations, sledPush: "4:40" } }),
+    ];
+
+    expect(buildStationTrends(reports).find((trend) => trend.key === "sledPush")!.values).toEqual([320, 300, 280]);
+  });
+});
+

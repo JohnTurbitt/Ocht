@@ -38,24 +38,6 @@ export const sampleReportPreset: ReportPreset = {
   },
 };
 
-export const emptyReportPreset: ReportPreset = {
-  raceFormat: "hyrox",
-  goal: "",
-  targetTime: "",
-  level: "competitive",
-  runs: Array.from({ length: 8 }, () => ""),
-  stationSplits: {
-    ski: "",
-    sledPush: "",
-    sledPull: "",
-    burpees: "",
-    row: "",
-    farmers: "",
-    lunges: "",
-    wallBalls: "",
-  },
-};
-
 export const defaultCustomReportPreset: ReportPreset = {
   raceFormat: "custom",
   goal: "Build a custom race simulation",

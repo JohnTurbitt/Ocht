@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   COOKIE_CONSENT_CHANGE_EVENT,
   getCookieConsent,
@@ -10,20 +10,38 @@ import {
 
 export function CookieBanner() {
   const [visible, setVisible] = useState(false);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  // Set when "Cookie preferences" reopens the banner: focus moves into it,
+  // then back to that control once a choice is made. Never on first load.
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     function checkConsent() {
       setVisible(getCookieConsent() === null);
     }
 
-    checkConsent();
-    window.addEventListener(COOKIE_CONSENT_CHANGE_EVENT, checkConsent);
+    function handleChange() {
+      if (getCookieConsent() === null && document.activeElement instanceof HTMLElement) {
+        returnFocusRef.current = document.activeElement;
+      }
+      checkConsent();
+    }
 
-    return () => window.removeEventListener(COOKIE_CONSENT_CHANGE_EVENT, checkConsent);
+    checkConsent();
+    window.addEventListener(COOKIE_CONSENT_CHANGE_EVENT, handleChange);
+
+    return () => window.removeEventListener(COOKIE_CONSENT_CHANGE_EVENT, handleChange);
   }, []);
 
+  useEffect(() => {
+    if (visible && returnFocusRef.current) bannerRef.current?.focus();
+  }, [visible]);
+
   function resolve(choice: "accepted" | "declined") {
+    const returnTo = returnFocusRef.current;
+    returnFocusRef.current = null;
     setCookieConsent(choice);
+    if (returnTo?.isConnected) returnTo.focus();
   }
 
   if (!visible) {
@@ -31,12 +49,19 @@ export function CookieBanner() {
   }
 
   return (
-    <div className="cookie-banner" role="dialog" aria-label="Cookie notice">
+    <div
+      ref={bannerRef}
+      className="cookie-banner"
+      role="dialog"
+      aria-labelledby="cookie-banner-title"
+      tabIndex={-1}
+    >
       <div className="cookie-banner__body">
-        <strong>Cookies &amp; analytics</strong>
+        <strong id="cookie-banner-title">Cookies and analytics</strong>
         <p>
-          Ocht uses local storage to remember your settings and privacy-friendly
-          analytics to improve the app. See our{" "}
+          A sign-in cookie keeps you logged in and local storage remembers your
+          settings. With your OK, Ocht also counts product events using
+          cookieless analytics. See the{" "}
           <Link href="/privacy">privacy policy</Link>.
         </p>
       </div>
@@ -53,7 +78,7 @@ export function CookieBanner() {
           type="button"
           onClick={() => resolve("accepted")}
         >
-          Accept
+          Allow analytics
         </button>
       </div>
     </div>

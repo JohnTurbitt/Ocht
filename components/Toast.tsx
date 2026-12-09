@@ -5,6 +5,8 @@ export type ToastMessage = {
   title: string;
   message: string;
   tone: ToastTone;
+  // Optional inline action, e.g. Undo after a delete.
+  action?: { label: string; onAction: () => void };
 };
 
 type ToastProps = {
@@ -30,32 +32,43 @@ function ToastIcon({ tone }: { tone: ToastTone }) {
   );
 }
 
+// The polite live region stays mounted so screen readers announce a toast
+// when it appears; a region inserted together with its text is often missed.
 export function Toast({ toast, onDismiss }: ToastProps) {
-  if (!toast) {
-    return null;
-  }
-
   return (
-    <div
-      className={`toast toast--${toast.tone}`}
-      role={toast.tone === "error" ? "alert" : "status"}
-      aria-live={toast.tone === "error" ? "assertive" : "polite"}
-    >
-      <span className="toast__icon" aria-hidden="true">
-        <ToastIcon tone={toast.tone} />
-      </span>
-      <div className="toast__body">
-        <strong>{toast.title}</strong>
-        <p>{toast.message}</p>
-      </div>
-      <button
-        className="toast__close modal-close"
-        type="button"
-        onClick={onDismiss}
-        aria-label="Dismiss message"
-      >
-        ×
-      </button>
+    <div aria-live="polite" aria-atomic="true">
+      {toast ? (
+        <div
+          key={toast.id}
+          className={`toast toast--${toast.tone}`}
+          role={toast.tone === "error" ? "alert" : undefined}
+        >
+          <span className="toast__icon" aria-hidden="true">
+            <ToastIcon tone={toast.tone} />
+          </span>
+          <div className="toast__body">
+            <strong>{toast.title}</strong>
+            <p>{toast.message}</p>
+            {toast.action ? (
+              <button
+                className="toast__action"
+                type="button"
+                onClick={toast.action.onAction}
+              >
+                {toast.action.label}
+              </button>
+            ) : null}
+          </div>
+          <button
+            className="toast__close modal-close"
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

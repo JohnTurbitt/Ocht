@@ -33,17 +33,14 @@
 
   .report__header,
   .metric-row,
-  .report-strip,
   .report-section,
   .leak-card,
-  .station-table div,
   .formula-grid {
     break-inside: avoid;
   }
 
   .metric-row,
   .metric-row--three,
-  .report-strip,
   .formula-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -116,6 +116,8 @@ model RaceReport {
   runSplits              String[]
   stationSplits          Json
   trainingContext        Json?
+  raceEvent              Json?
+  officialFinishTime     String?
   finishSeconds          Int
   predictedTargetSeconds Int
   topLeakLabel           String

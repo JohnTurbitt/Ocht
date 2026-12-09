@@ -5,6 +5,7 @@ import { requireCurrentUser } from "@/lib/apiAuth";
 import { logServerError } from "@/lib/logging";
 import { prisma } from "@/lib/prisma";
 import { guardBrowserMutation } from "@/lib/security";
+import { getAppUrl } from "@/lib/appUrl";
 
 export async function POST(request: NextRequest) {
   const guardResponse = await guardBrowserMutation(request, {
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? request.nextUrl.origin;
+    const appUrl = getAppUrl(request);
     const body = await request.json().catch(() => null);
     const returnTo = sanitizeReturnPath(
       (body as Record<string, unknown> | null)?.returnTo,

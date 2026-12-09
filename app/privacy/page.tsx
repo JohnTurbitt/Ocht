@@ -1,66 +1,111 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LegalPage } from "@/components/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy - Ocht",
-  description: "How Ocht handles account, billing and race report data.",
+  title: "Privacy Policy",
+  description: "How Ocht handles account, billing, Strava and race report data.",
   alternates: { canonical: "/privacy" },
 };
 
+// Draft wording, updated 2026-12-08: have it reviewed before relying on it,
+// and add the controller's legal name and address under "Who we are".
 export default function PrivacyPage() {
   return (
-    <main className="legal-page">
-      <Link className="legal-page__back" href="/">
-        Back to Ocht
-      </Link>
-      <p className="eyebrow">Privacy</p>
-      <h1>Privacy Policy</h1>
+    <LegalPage title="Privacy policy" updated="2026-12-08">
       <p>
-        Ocht stores the account and race report data needed to provide saved
-        reports, subscription access and race analysis features.
+        Ocht stores the account and race data it needs to analyse your races,
+        save your reports and run your subscription. This page says what that
+        data is, who else handles it, and how to get it back or delete it.
       </p>
 
-      <h2>Data We Collect</h2>
+      <h2>Who we are</h2>
       <p>
-        We collect your email address, optional display name, saved report
-        inputs, generated report summaries, profile defaults, session cookies
-        and subscription status. Payment details are handled by Stripe and are
-        not stored by Ocht.
-      </p>
-
-      <h2>How Data Is Used</h2>
-      <p>
-        Data is used to authenticate your account, save and load race reports,
-        unlock paid report features, process subscription status and improve
-        the product experience.
-      </p>
-
-      <h2>Third Parties</h2>
-      <p>
-        Stripe processes checkout, billing portal and subscription webhook
-        events. Hosting, database, email and analytics providers may process
-        operational data when Ocht is deployed. Analytics events are limited to
-        product actions such as report generation, checkout starts and export
-        clicks; Ocht does not intentionally send passwords, payment details,
-        full race split payloads or account emails in analytics events.
-        Analytics only run after you accept the cookie banner, and you can
-        change that choice at any time from the &quot;Cookie preferences&quot; link in
-        the footer.
-      </p>
-
-      <h2>Retention And Deletion</h2>
-      <p>
-        Account and report data is retained while your account exists. You can
-        download a copy of your data or permanently delete your account at any
-        time from the account menu. Deleting your account also cancels any
-        active subscription.
-      </p>
-
-      <h2>Contact</h2>
-      <p>
-        For privacy requests, email{" "}
+        Ocht is responsible for the personal data described here. For any
+        privacy question or request, email{" "}
         <a href="mailto:support@ocht.app">support@ocht.app</a>.
       </p>
-    </main>
+
+      <h2>Data we collect</h2>
+      <ul>
+        <li>
+          <strong>Account:</strong> your email address, optional display name
+          and a hashed password.
+        </li>
+        <li>
+          <strong>Race reports:</strong> the splits, targets and race details
+          you enter, and the reports Ocht builds from them.
+        </li>
+        <li>
+          <strong>Subscription:</strong> your plan status and Stripe customer
+          reference. Card details go to Stripe and never reach Ocht.
+        </li>
+        <li>
+          <strong>Strava, if you connect it:</strong> your Strava athlete ID,
+          access tokens (stored encrypted), and training estimates Ocht derives
+          from your activities, such as heart-rate threshold, aerobic
+          decoupling and training load.
+        </li>
+        <li>
+          <strong>On your device:</strong> a session cookie that keeps you
+          signed in, and local storage for settings like theme and distance
+          units.
+        </li>
+      </ul>
+
+      <h2>How data is used</h2>
+      <p>
+        To sign you in, build and save your reports, unlock Premium while your
+        subscription is active, fill in race details from Strava when you ask
+        it to, and send account emails such as verification and password
+        resets. Ocht does not sell your data or use it for advertising.
+      </p>
+
+      <h2>Connected services</h2>
+      <ul>
+        <li>
+          <strong>Stripe</strong> handles checkout, billing and the
+          subscription portal.
+        </li>
+        <li>
+          <strong>Strava</strong> shares your activity and profile data, only
+          if you connect your account. You can disconnect in Settings at any
+          time.
+        </li>
+        <li>
+          <strong>Resend</strong> delivers account emails.
+        </li>
+        <li>
+          <strong>Vercel</strong> hosts Ocht and, only if you accept analytics,
+          records cookieless product events such as report generation and
+          checkout starts. Passwords, payment details, race splits and email
+          addresses are never sent in those events.
+        </li>
+        <li>
+          <strong>Neon</strong> hosts the database where your account and
+          reports are stored.
+        </li>
+      </ul>
+      <p>
+        You can change your analytics choice at any time with &quot;Cookie
+        preferences&quot; in the footer.
+      </p>
+
+      <h2>Your rights</h2>
+      <p>
+        You can access, correct, export or delete your data, and object to or
+        restrict how it is used. Download a copy or delete your account in{" "}
+        <Link href="/settings">Settings, under Your data</Link>. For anything
+        else, email us. You can also complain to your local data protection
+        authority.
+      </p>
+
+      <h2>Retention and deletion</h2>
+      <p>
+        Account and report data is kept while your account exists. Deleting
+        your account removes it, disconnects Strava and cancels any active
+        subscription. Stripe keeps its own billing records as the law requires.
+      </p>
+    </LegalPage>
   );
 }

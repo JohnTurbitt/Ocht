@@ -1,40 +1,70 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, MouseEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Level, levelLabels } from "@/lib/analysis";
+import { Level, buildAnalysis, formatTime, levelLabels } from "@/lib/analysis";
 import { PREMIUM_SELF_SERVE_ENABLED } from "@/lib/featureFlags";
+import { usePlanPrice } from "@/lib/hooks/usePlanPrice";
+import { PREMIUM_FEATURES, PREMIUM_PAUSED_NOTE, TRIAL_DAYS, hasPremium } from "@/lib/premium";
 import {
   AuthUser,
   ProfileFormInput,
   deleteAccount,
   getCurrentUser,
+  loadRemoteReports,
   logOut,
   openBillingPortal,
   resendEmailVerification,
   startCheckout,
   updateProfile,
 } from "@/lib/apiClient";
-import { AVATAR_ICONS, AvatarMark } from "@/components/AvatarMark";
+import { PatchAvatar } from "@/components/PatchAvatar";
+import { PatchEditor } from "@/components/PatchEditor";
+import { DEFAULT_PATCH, persistAvatarPatch, readAvatarPatch, resolvePatch, type PatchConfig } from "@/lib/avatarPatch";
 import {
-  Theme,
+  ThemePreference,
   applyTheme,
-  avatarColors,
-  persistAvatarColor,
-  persistAvatarIcon,
   persistDistanceUnit,
+  persistShowHints,
   persistTheme,
-  readAvatarColor,
-  readAvatarIcon,
   readPreferredDistanceUnit,
-  readPreferredTheme,
+  readThemePreference,
+  resolveShowHints,
+  resolveTheme,
 } from "@/lib/preferences";
+import { revealOriginFrom, runThemeReveal, type RevealOrigin } from "@/lib/themeReveal";
+import { flushSync } from "react-dom";
+import { sampleReportPreset } from "@/lib/reportPresets";
+import { POSTER_SIZES, RacePoster } from "@/components/ShareCards";
 import type { DistanceUnit } from "@/lib/units";
-import { OctagonSpinner } from "@/components/OctagonSpinner";
+import { OchtOrbit } from "@/components/OchtOrbit";
 import { PremiumBadge } from "@/components/PremiumBadge";
 
 type Section = "profile" | "appearance" | "billing" | "privacy";
+
+const METRES_PER_MILE_RATIO = 1.609344;
+
+/** A run pace in the athlete's unit, e.g. "5:14 /km" or "8:25 /mi". */
+function examplePace(secondsPerKm: number, unit: DistanceUnit) {
+  return unit === "mi"
+    ? `${formatTime(secondsPerKm * METRES_PER_MILE_RATIO)} /mi`
+    : `${formatTime(secondsPerKm)} /km`;
+}
+
+const THEME_OPTIONS: { id: ThemePreference; label: string; hint: string }[] = [
+  { id: "dark", label: "Dark", hint: "Ocht's home look" },
+  { id: "light", label: "Light", hint: "For bright rooms" },
+  { id: "system", label: "System", hint: "Follows your device" },
+];
+
+// Sample pace (5:14/km) so each unit tile shows a real example.
+const SAMPLE_PACE_SECONDS_PER_KM = 314;
+
+const UNIT_OPTIONS: { id: DistanceUnit; label: string; example: string }[] = [
+  { id: "km", label: "Kilometres", example: examplePace(SAMPLE_PACE_SECONDS_PER_KM, "km") },
+  { id: "mi", label: "Miles", example: examplePace(SAMPLE_PACE_SECONDS_PER_KM, "mi") },
+];
 
 const subscriptionLabels: Record<AuthUser["subscription"], string> = {
   ACTIVE: "Premium",
@@ -58,24 +88,39 @@ export default function SettingsPage() {
     }
   }, []);
 
-  // Preferences
-  const [theme, setTheme] = useState<Theme>("dark");
+  const [theme, setTheme] = useState<ThemePreference>("dark");
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>("km");
-  const [avatarColor, setAvatarColor] = useState<string>(avatarColors[0]);
-  const [avatarIcon, setAvatarIcon] = useState<string>("initial");
+  const [avatarPatch, setAvatarPatch] = useState<PatchConfig>(DEFAULT_PATCH);
+  // Races logged, for the race-count letters on the patch.
+  const [raceCount, setRaceCount] = useState(0);
+  const [showHints, setShowHints] = useState(true);
+  // The appearance preview renders the real share card on the sample race,
+  // so avatar changes show exactly as they will on an exported image.
+  const previewAnalysis = useMemo(
+    () =>
+      buildAnalysis(
+        sampleReportPreset.goal,
+        sampleReportPreset.targetTime,
+        sampleReportPreset.level,
+        sampleReportPreset.runs,
+        sampleReportPreset.stationSplits,
+        undefined,
+        sampleReportPreset.raceFormat,
+      ),
+    [],
+  );
 
-  // Profile form
   const [profileName, setProfileName] = useState("");
   const [profileLevel, setProfileLevel] = useState<Level>("competitive");
   const [profileTargetTime, setProfileTargetTime] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  // Billing
   const [billingLoading, setBillingLoading] = useState(false);
 
-  // Privacy
   const [stravaConnected, setStravaConnected] = useState<boolean | null>(null);
   const [stravaSyncedAt, setStravaSyncedAt] = useState<string | null>(null);
+  const [billingError, setBillingError] = useState<string | null>(null);
+  const planPrice = usePlanPrice();
   const [stravaDisconnecting, setStravaDisconnecting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -96,6 +141,11 @@ export default function SettingsPage() {
         }
 
         setUser(currentUser);
+        loadRemoteReports()
+          .then((reports) => {
+            if (!cancelled) setRaceCount(reports.length);
+          })
+          .catch(() => {});
         setProfileName(currentUser.name ?? "");
         setProfileLevel(currentUser.defaultLevel);
         setProfileTargetTime(currentUser.defaultTargetTime);
@@ -112,13 +162,23 @@ export default function SettingsPage() {
 
   // Load preferences from localStorage on mount
   useEffect(() => {
-    const t = readPreferredTheme();
+    const t = readThemePreference();
     setTheme(t);
-    applyTheme(t);
+    applyTheme(resolveTheme(t));
     setDistanceUnit(readPreferredDistanceUnit());
-    setAvatarColor(readAvatarColor());
-    setAvatarIcon(readAvatarIcon());
+    setAvatarPatch(readAvatarPatch());
+    setShowHints(resolveShowHints());
   }, []);
+
+  // "System" follows the device live, so a light/dark switch on the OS shows
+  // up without reloading.
+  useEffect(() => {
+    if (theme !== "system") return;
+    const query = window.matchMedia("(prefers-color-scheme: light)");
+    const sync = () => applyTheme(resolveTheme("system"));
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, [theme]);
 
   // Load Strava status when privacy section is first visited
   useEffect(() => {
@@ -134,15 +194,14 @@ export default function SettingsPage() {
       .catch(() => {});
   }, [activeSection, stravaConnected]);
 
-  const isPremium = user?.subscription === "ACTIVE";
+  const isPremium = hasPremium(user);
   const canManageBilling =
     user?.subscription === "ACTIVE" || user?.subscription === "PAST_DUE";
   const canUpgrade =
     user?.subscription === "FREE" || user?.subscription === "CANCELED";
   const displayName = user?.name || user?.email || "";
-  const userInitial = displayName.trim().charAt(0).toUpperCase() || "O";
+  const avatar = resolvePatch(avatarPatch, { name: displayName, raceCount, premium: isPremium });
 
-  // Handlers
   async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) return;
@@ -164,10 +223,12 @@ export default function SettingsPage() {
     await resendEmailVerification();
   }
 
-  function handleThemeChange(nextTheme: Theme) {
+  function handleThemeChange(nextTheme: ThemePreference, origin?: RevealOrigin) {
     persistTheme(nextTheme);
-    applyTheme(nextTheme);
-    setTheme(nextTheme);
+    runThemeReveal(() => {
+      flushSync(() => setTheme(nextTheme));
+      applyTheme(resolveTheme(nextTheme));
+    }, origin);
   }
 
   function handleDistanceUnitChange(unit: DistanceUnit) {
@@ -175,30 +236,35 @@ export default function SettingsPage() {
     setDistanceUnit(unit);
   }
 
-  function handleAvatarColorChange(color: string) {
-    persistAvatarColor(color);
-    setAvatarColor(color);
+  function handleShowHintsChange(show: boolean) {
+    persistShowHints(show);
+    setShowHints(show);
   }
 
-  function handleAvatarIconChange(icon: string) {
-    persistAvatarIcon(icon);
-    setAvatarIcon(icon);
+  function handleAvatarPatchChange(next: PatchConfig) {
+    persistAvatarPatch(next);
+    setAvatarPatch(next);
   }
 
+  // A failed hand-off to Stripe says so here instead of failing silently.
   async function handleStartCheckout() {
     setBillingLoading(true);
+    setBillingError(null);
     try {
       window.location.href = await startCheckout("/settings?section=billing");
-    } finally {
+    } catch (error) {
+      setBillingError(error instanceof Error ? error.message : "Ocht couldn't open checkout. Try again.");
       setBillingLoading(false);
     }
   }
 
   async function handleManageBilling() {
     setBillingLoading(true);
+    setBillingError(null);
     try {
       window.location.href = await openBillingPortal("/settings?section=billing");
-    } finally {
+    } catch (error) {
+      setBillingError(error instanceof Error ? error.message : "Ocht couldn't open billing. Try again.");
       setBillingLoading(false);
     }
   }
@@ -241,15 +307,17 @@ export default function SettingsPage() {
     setDeleteConfirmOpen(false);
   }
 
-  if (userLoading) {
-    return (
-      <div className="settings-page">
-        <div className="settings-topbar">
-          <Link href="/" className="settings-topbar__brand">Ocht</Link>
-          <span className="settings-topbar__title">Settings</span>
-        </div>
+  const topbar = (
+    <div className="settings-topbar">
+      <div className="settings-topbar__inner">
+        <Link href="/" className="settings-topbar__brand">Back to Ocht</Link>
+        <span className="settings-topbar__title">Settings</span>
       </div>
-    );
+    </div>
+  );
+
+  if (userLoading) {
+    return <div className="settings-page">{topbar}</div>;
   }
 
   if (!user) return null;
@@ -261,31 +329,23 @@ export default function SettingsPage() {
     { id: "privacy", label: "Privacy" },
   ];
 
+  const busyLabel = (label: string) => (
+    <span className="button-loading">
+      <OchtOrbit size={18} tone="inline" />
+      {label}
+    </span>
+  );
+
   return (
     <div className="settings-page">
-      {/* Top bar */}
-      <div className="settings-topbar">
-        <Link href="/" className="settings-topbar__brand">Ocht</Link>
-        <span className="settings-topbar__title">Settings</span>
-        <span
-          className={isPremium ? "auth-panel__avatar auth-panel__avatar--premium" : "auth-panel__avatar"}
-          style={{ background: avatarColor }}
-          aria-hidden="true"
-        >
-          <AvatarMark icon={avatarIcon} initial={userInitial} />
-        </span>
-      </div>
+      {topbar}
 
       <div className="settings-layout">
-        {/* Sidebar */}
+        {/* Sidebar: who you are, then the sections. */}
         <aside className="settings-sidebar">
           <div className="settings-sidebar__user">
-            <span
-              className={isPremium ? "auth-panel__avatar auth-panel__avatar--premium" : "auth-panel__avatar"}
-              style={{ background: avatarColor }}
-              aria-hidden="true"
-            >
-              <AvatarMark icon={avatarIcon} initial={userInitial} />
+            <span className="auth-panel__avatar auth-panel__avatar--patch" aria-hidden="true">
+              <PatchAvatar patch={avatar} size={44} />
             </span>
             <div className="settings-sidebar__user-info">
               <strong>{displayName}</strong>
@@ -298,6 +358,7 @@ export default function SettingsPage() {
                 key={id}
                 type="button"
                 className={activeSection === id ? "settings-sidebar__item is-active" : "settings-sidebar__item"}
+                aria-current={activeSection === id ? "page" : undefined}
                 onClick={() => switchSection(id)}
               >
                 {label}
@@ -310,49 +371,52 @@ export default function SettingsPage() {
             onClick={() => void handleLogout()}
             disabled={loggingOut}
           >
-            {loggingOut ? (
-              <span className="button-loading">
-                <OctagonSpinner size={16} />
-                Signing out...
-              </span>
-            ) : (
-              "Log out"
-            )}
+            {loggingOut ? busyLabel("Signing out...") : "Log out"}
           </button>
         </aside>
 
-        {/* Main content */}
         <main className="settings-main">
-
           {/* ── Profile ── */}
           {activeSection === "profile" && (
-            <>
-              <div className="settings-card">
-                <div className="settings-card__head"><h3>Profile</h3></div>
-                <div className="settings-card__body">
-                  <form onSubmit={handleSaveProfile} className="settings-form">
-                    <label className="field">
-                      <span>Name</span>
-                      <input
-                        value={profileName}
-                        onChange={(e) => setProfileName(e.target.value)}
-                        placeholder="Runner name"
-                      />
-                    </label>
-                    <label className="field">
-                      <span>Email</span>
-                      <div className="settings-email-row">
-                        <input value={user.email} readOnly aria-readonly="true" />
-                        <span className={user.emailVerified ? "settings-badge settings-badge--verified" : "settings-badge settings-badge--unverified"}>
-                          {user.emailVerified ? "Verified" : "Unverified"}
-                        </span>
-                      </div>
-                    </label>
+            <form onSubmit={handleSaveProfile} className="settings-pane">
+              <header className="settings-pane__head">
+                <h1>Profile</h1>
+                <p>How Ocht addresses you, and the defaults every new race report starts from.</p>
+              </header>
+
+              <section className="settings-group" aria-labelledby="settings-group-you">
+                <h2 className="settings-group__title" id="settings-group-you">You</h2>
+                <div className="settings-row">
+                  <label className="settings-row__label" htmlFor="settings-name">
+                    <b>Name</b>
+                    <small>Shown on your share posters.</small>
+                  </label>
+                  <div className="settings-row__control field">
+                    <input
+                      id="settings-name"
+                      value={profileName}
+                      onChange={(e) => setProfileName(e.target.value)}
+                      placeholder="Runner name"
+                    />
+                  </div>
+                </div>
+                <div className="settings-row">
+                  <label className="settings-row__label" htmlFor="settings-email">
+                    <b>Email</b>
+                    <small>Used to sign in.</small>
+                  </label>
+                  <div className="settings-row__control field">
+                    <div className="settings-email-row">
+                      <input id="settings-email" value={user.email} readOnly aria-readonly="true" />
+                      <span className={user.emailVerified ? "settings-badge settings-badge--verified" : "settings-badge settings-badge--unverified"}>
+                        {user.emailVerified ? "Verified" : "Unverified"}
+                      </span>
+                    </div>
                     {!user.emailVerified && (
                       <div className="settings-verify-strip">
                         <p>Verify your email to keep account recovery reliable.</p>
                         <button
-                          className="button-secondary"
+                          className="btn btn--secondary"
                           type="button"
                           onClick={() => void handleResendVerification()}
                           disabled={submitting}
@@ -361,284 +425,380 @@ export default function SettingsPage() {
                         </button>
                       </div>
                     )}
-                    <label className="field">
-                      <span>Default athlete level</span>
-                      <select
-                        value={profileLevel}
-                        onChange={(e) => setProfileLevel(e.target.value as Level)}
-                      >
-                        {Object.entries(levelLabels).map(([value, label]) => (
-                          <option key={value} value={value}>{label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="field">
-                      <span>Default target time</span>
-                      <input
-                        value={profileTargetTime}
-                        onChange={(e) => setProfileTargetTime(e.target.value)}
-                        inputMode="numeric"
-                        placeholder="1:25:00"
-                      />
-                    </label>
-                    <div className="settings-form__actions">
-                      <button type="submit" disabled={submitting}>
-                        {submitting ? (
-                          <span className="button-loading">
-                            <OctagonSpinner size={16} />
-                            Saving...
-                          </span>
-                        ) : (
-                          "Save profile"
-                        )}
-                      </button>
-                    </div>
-                  </form>
+                  </div>
                 </div>
+              </section>
+
+              <section className="settings-group" aria-labelledby="settings-group-defaults">
+                <h2 className="settings-group__title" id="settings-group-defaults">Report defaults</h2>
+                <div className="settings-row">
+                  <label className="settings-row__label" htmlFor="settings-level">
+                    <b>Athlete level</b>
+                    <small>Sets the benchmarks you&apos;re compared with.</small>
+                  </label>
+                  <div className="settings-row__control field">
+                    <select
+                      id="settings-level"
+                      value={profileLevel}
+                      onChange={(e) => setProfileLevel(e.target.value as Level)}
+                    >
+                      {Object.entries(levelLabels).map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="settings-row">
+                  <label className="settings-row__label" htmlFor="settings-target">
+                    <b>Target time</b>
+                    <small>Pre-filled on new reports.</small>
+                  </label>
+                  <div className="settings-row__control field">
+                    <input
+                      id="settings-target"
+                      value={profileTargetTime}
+                      onChange={(e) => setProfileTargetTime(e.target.value)}
+                      inputMode="numeric"
+                      placeholder="1:25:00"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <div className="settings-actions">
+                <small>Changes apply to new reports.</small>
+                <button className="settings-actions__save" type="submit" disabled={submitting}>
+                  {submitting ? busyLabel("Saving...") : "Save profile"}
+                </button>
               </div>
-            </>
+            </form>
           )}
 
           {/* ── Appearance ── */}
           {activeSection === "appearance" && (
-            <>
-              <div className="settings-card">
-                <div className="settings-card__head"><h3>Display</h3></div>
-                <div className="settings-card__body">
-                  <div className="settings-toggle-row">
-                    <span className="settings-toggle-label">Theme</span>
-                    <div className="account-settings__switch">
-                      <button
-                        type="button"
-                        className={theme === "light" ? "is-active" : undefined}
-                        onClick={() => handleThemeChange("light")}
-                      >
-                        Light
-                      </button>
-                      <button
-                        type="button"
-                        className={theme === "dark" ? "is-active" : undefined}
-                        onClick={() => handleThemeChange("dark")}
-                      >
-                        Dark
-                      </button>
-                    </div>
+            <div className="settings-pane appearance-studio">
+              <header className="settings-pane__head">
+                <h1>Appearance</h1>
+                <p>How Ocht looks and measures things. Changes save as you make them.</p>
+              </header>
+
+              <aside className="appearance-preview" aria-label="Live preview">
+                <span className="appearance-preview__label">Live preview</span>
+                <div className="appearance-preview__identity">
+                  <span className="auth-panel__avatar auth-panel__avatar--patch appearance-preview__avatar" aria-hidden="true">
+                    <PatchAvatar patch={avatar} size={56} />
+                  </span>
+                  <div>
+                    <strong>{displayName}</strong>
+                    <span>{subscriptionLabels[user.subscription]}</span>
                   </div>
-                  <div className="settings-toggle-row">
-                    <span className="settings-toggle-label">Distance</span>
-                    <div className="account-settings__switch">
-                      <button
-                        type="button"
-                        className={distanceUnit === "km" ? "is-active" : undefined}
-                        onClick={() => handleDistanceUnitChange("km")}
-                      >
-                        KM
-                      </button>
-                      <button
-                        type="button"
-                        className={distanceUnit === "mi" ? "is-active" : undefined}
-                        onClick={() => handleDistanceUnitChange("mi")}
-                      >
-                        Miles
-                      </button>
+                </div>
+                <div className="appearance-preview__cockpit">
+                  <span>Race cockpit</span>
+                  <strong>{formatTime(previewAnalysis.finishSeconds)}</strong>
+                  <div className="appearance-preview__stats">
+                    <span>
+                      <em>Time to find</em>
+                      {formatTime(previewAnalysis.targetGapSeconds)}
+                    </span>
+                    <span>
+                      <em>Avg run</em>
+                      {examplePace(previewAnalysis.averageRunSeconds, distanceUnit)}
+                    </span>
+                  </div>
+                </div>
+                <div className="appearance-preview__share">
+                  <span className="appearance-preview__label">Your share card</span>
+                  <div
+                    className="poster-studio__frame appearance-preview__frame"
+                    style={{ aspectRatio: `1080 / ${POSTER_SIZES.post.height}` }}
+                  >
+                    <div
+                      className="poster-studio__scale"
+                      style={{ height: POSTER_SIZES.post.height }}
+                    >
+                      <RacePoster
+                        analysis={previewAnalysis}
+                        headline="finish"
+                        size="post"
+                        generatedDate="Sample race"
+                        athleteName={user.name ?? ""}
+                        avatar={avatar}
+                      />
                     </div>
                   </div>
                 </div>
-              </div>
+              </aside>
 
-              <div className="settings-card">
-                <div className="settings-card__head"><h3>Avatar</h3></div>
-                <div className="settings-card__body">
-                  <div className="settings-avatar-section">
-                    <p className="settings-avatar-label">Icon</p>
-                    <div className="avatar-icons">
-                      {AVATAR_ICONS.map((option) => (
+              <section className="settings-group" aria-labelledby="settings-group-display">
+                <h2 className="settings-group__title" id="settings-group-display">Display</h2>
+                <div className="settings-row settings-row--top">
+                  <div className="settings-row__label" id="settings-theme-label">
+                    <b>Theme</b>
+                    <small>Dark, light, or follow your device.</small>
+                  </div>
+                  <div className="settings-row__control">
+                    <div className="theme-tiles" role="radiogroup" aria-labelledby="settings-theme-label">
+                      {THEME_OPTIONS.map((option) => (
                         <button
                           key={option.id}
                           type="button"
-                          className={option.id === avatarIcon ? "avatar-icon is-active" : "avatar-icon"}
-                          onClick={() => handleAvatarIconChange(option.id)}
-                          aria-label={`${option.label} avatar`}
-                          aria-pressed={option.id === avatarIcon}
+                          role="radio"
+                          aria-checked={theme === option.id}
+                          className={theme === option.id ? "theme-tile is-active" : "theme-tile"}
+                          onClick={(event: MouseEvent<HTMLButtonElement>) =>
+                            handleThemeChange(option.id, revealOriginFrom(event))
+                          }
                         >
-                          <AvatarMark icon={option.id} initial={userInitial} />
+                          <span className={`theme-tile__art theme-tile__art--${option.id}`} aria-hidden="true">
+                            <span className="theme-tile__bar" />
+                            <span className="theme-tile__card">
+                              <span className="theme-tile__accent" />
+                              <span className="theme-tile__line" />
+                              <span className="theme-tile__line theme-tile__line--short" />
+                            </span>
+                          </span>
+                          <span className="theme-tile__name">{option.label}</span>
+                          <span className="theme-tile__hint">{option.hint}</span>
                         </button>
-                      ))}
-                    </div>
-                    <p className="settings-avatar-label">Colour</p>
-                    <div className="avatar-swatches">
-                      {avatarColors.map((color) => (
-                        <button
-                          key={color}
-                          type="button"
-                          className={color === avatarColor ? "avatar-swatch is-active" : "avatar-swatch"}
-                          style={{ background: color }}
-                          onClick={() => handleAvatarColorChange(color)}
-                          aria-label={`Use ${color} avatar colour`}
-                          aria-pressed={color === avatarColor}
-                        />
                       ))}
                     </div>
                   </div>
                 </div>
-              </div>
-            </>
+                <div className="settings-row">
+                  <div className="settings-row__label" id="settings-unit-label">
+                    <b>Distance</b>
+                    <small>Used for paces.</small>
+                  </div>
+                  <div className="settings-row__control">
+                    <div className="unit-tiles" role="radiogroup" aria-labelledby="settings-unit-label">
+                      {UNIT_OPTIONS.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={distanceUnit === option.id}
+                          className={distanceUnit === option.id ? "unit-tile is-active" : "unit-tile"}
+                          onClick={() => handleDistanceUnitChange(option.id)}
+                        >
+                          <span className="unit-tile__name">{option.label}</span>
+                          <span className="unit-tile__example">{option.example}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="settings-row">
+                  <div className="settings-row__label" id="settings-hints-label">
+                    <b>Beginner hints</b>
+                    <small>Explains race terms inside the form and reports.</small>
+                  </div>
+                  <div className="settings-row__control">
+                    <div className="settings-seg" role="radiogroup" aria-labelledby="settings-hints-label">
+                      {[true, false].map((value) => (
+                        <button
+                          key={String(value)}
+                          type="button"
+                          role="radio"
+                          aria-checked={showHints === value}
+                          className={showHints === value ? "is-active" : undefined}
+                          onClick={() => handleShowHintsChange(value)}
+                        >
+                          {value ? "On" : "Off"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="settings-group" aria-labelledby="settings-group-avatar">
+                <h2 className="settings-group__title" id="settings-group-avatar">Avatar</h2>
+                <PatchEditor
+                  config={avatarPatch}
+                  onChange={handleAvatarPatchChange}
+                  name={displayName}
+                  raceCount={raceCount}
+                  premium={isPremium}
+                  onSeePremium={() => switchSection("billing")}
+                />
+              </section>
+            </div>
           )}
 
           {/* ── Billing ── */}
           {activeSection === "billing" && (
-            <div className={isPremium ? "settings-plan-card settings-plan-card--premium" : "settings-plan-card"}>
-              <div className="settings-plan-card__info">
-                <div className="settings-plan-card__tier">
-                  {subscriptionLabels[user.subscription]}
-                  {isPremium && <PremiumBadge />}
+            <div className="settings-pane">
+              <header className="settings-pane__head">
+                <h1>Billing</h1>
+                <p>Your plan and payment details. Payments are handled securely by Stripe.</p>
+              </header>
+
+              <div className={isPremium ? "settings-plan-card settings-plan-card--premium" : "settings-plan-card"}>
+                <div className="settings-plan-card__info">
+                  <div className="settings-plan-card__tier">
+                    {subscriptionLabels[user.subscription]}
+                    {isPremium && <PremiumBadge />}
+                  </div>
+                  <div className="settings-plan-card__desc">
+                    {user.subscription === "PAST_DUE"
+                      ? "Your last payment didn't go through. Update your card to keep Premium and your gold thread."
+                      : isPremium
+                        ? "Full access to all features and insights."
+                        : `Try Premium free for ${TRIAL_DAYS} days${planPrice ? `, then ${planPrice.amount} ${planPrice.per}` : ""}. Cancel before day ${TRIAL_DAYS} and you won't be charged.`}
+                  </div>
+                  {canUpgrade ? (
+                    <ul className="settings-plan-card__features">
+                      {PREMIUM_FEATURES.map((feature) => (
+                        <li key={feature}>{feature}</li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
-                <div className="settings-plan-card__desc">
-                  {user.subscription === "PAST_DUE"
-                    ? "Payment past due. Please update your billing details."
-                    : isPremium
-                      ? "Full access to all features and insights."
-                      : "Upgrade to unlock Fitness Insights, Race Blueprint and more."}
-                </div>
+                {canUpgrade && PREMIUM_SELF_SERVE_ENABLED && (
+                  <button
+                    className="btn btn--primary btn--cut"
+                    type="button"
+                    onClick={() => void handleStartCheckout()}
+                    disabled={billingLoading}
+                  >
+                    {billingLoading ? busyLabel("Opening...") : `Start ${TRIAL_DAYS}-day free trial`}
+                  </button>
+                )}
+                {billingError ? (
+                  <p className="settings-plan-card__error" role="alert">{billingError}</p>
+                ) : null}
+                {canUpgrade && !PREMIUM_SELF_SERVE_ENABLED && (
+                  <p className="settings-paused-note">
+                    {PREMIUM_PAUSED_NOTE}
+                  </p>
+                )}
               </div>
-              {canUpgrade && PREMIUM_SELF_SERVE_ENABLED && (
-                <button
-                  className="button-secondary auth-panel__upgrade"
-                  type="button"
-                  onClick={() => void handleStartCheckout()}
-                  disabled={billingLoading}
-                >
-                  {billingLoading ? (
-                    <span className="button-loading">
-                      <OctagonSpinner size={16} />
-                      Opening...
-                    </span>
-                  ) : (
-                    "Upgrade to premium"
-                  )}
-                </button>
-              )}
-              {canUpgrade && !PREMIUM_SELF_SERVE_ENABLED && (
-                <p className="settings-beta-note">
-                  Beta testers only — email{" "}
-                  <a href="mailto:support@ocht.app">support@ocht.app</a> for
-                  early access.
-                </p>
-              )}
+
               {canManageBilling && (
-                <button
-                  className="button-secondary"
-                  type="button"
-                  onClick={() => void handleManageBilling()}
-                  disabled={billingLoading}
-                >
-                  {billingLoading ? (
-                    <span className="button-loading">
-                      <OctagonSpinner size={16} />
-                      Opening...
-                    </span>
-                  ) : (
-                    "Manage billing"
-                  )}
-                </button>
+                <section className="settings-group" aria-labelledby="settings-group-billing">
+                  <h2 className="settings-group__title" id="settings-group-billing">Details</h2>
+                  <div className="settings-row">
+                    <div className="settings-row__label">
+                      <b>Invoices and card</b>
+                      <small>Opens the Stripe billing portal.</small>
+                    </div>
+                    <div className="settings-row__control settings-row__control--end">
+                      <button
+                        className="btn btn--secondary"
+                        type="button"
+                        onClick={() => void handleManageBilling()}
+                        disabled={billingLoading}
+                      >
+                        {billingLoading ? busyLabel("Opening...") : "Manage billing"}
+                      </button>
+                    </div>
+                  </div>
+                </section>
               )}
             </div>
           )}
 
           {/* ── Privacy ── */}
           {activeSection === "privacy" && (
-            <>
-              <div className="settings-card">
-                <div className="settings-card__head"><h3>Strava</h3></div>
-                <div className="settings-card__body">
-                  {stravaConnected === null && (
-                    <p style={{ color: "var(--muted)", fontSize: "0.85rem", margin: 0 }}>Loading…</p>
-                  )}
-                  {stravaConnected === false && (
-                    <div className="settings-data-row">
-                      <p>Connect Strava to auto-fill your training data and get personalised predictions.</p>
+            <div className="settings-pane">
+              <header className="settings-pane__head">
+                <h1>Privacy</h1>
+                <p>Connected apps, your data, and deleting your account.</p>
+              </header>
+
+              <section className="settings-group" aria-labelledby="settings-group-apps">
+                <h2 className="settings-group__title" id="settings-group-apps">Connected apps</h2>
+                <div className="settings-row">
+                  <div className="settings-row__label">
+                    <b>Strava</b>
+                    <small>
+                      {stravaConnected
+                        ? `Connected${stravaSyncedAt ? ` · synced ${new Date(stravaSyncedAt).toLocaleDateString()}` : ""}`
+                        : "Auto-fills your training context and personalises predictions."}
+                    </small>
+                  </div>
+                  <div className="settings-row__control settings-row__control--end">
+                    {stravaConnected === null && <span className="settings-row__muted">Loading…</span>}
+                    {stravaConnected === false && (
                       <a href="/api/strava/connect" className="strava-connect-btn">
                         <img src="/brand/strava/btn_strava_connect_with_orange.svg" alt="Connect with Strava" />
                       </a>
-                    </div>
-                  )}
-                  {stravaConnected === true && (
-                    <div className="settings-strava-status">
-                      <span className="settings-strava-badge">
-                        Connected{stravaSyncedAt ? ` · synced ${new Date(stravaSyncedAt).toLocaleDateString()}` : ""}
-                      </span>
+                    )}
+                    {stravaConnected === true && (
                       <button
-                        className="button-secondary"
+                        className="btn btn--secondary"
                         type="button"
                         onClick={() => void handleStravaDisconnect()}
                         disabled={stravaDisconnecting}
                       >
                         {stravaDisconnecting ? "Disconnecting…" : "Disconnect"}
                       </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="settings-card">
-                <div className="settings-card__head"><h3>Your data</h3></div>
-                <div className="settings-card__body">
-                  <div className="settings-data-row">
-                    <p>Download a copy of your account and all saved reports as JSON.</p>
-                    <a className="button-secondary" href="/api/auth/me/export">↓ Download</a>
+                    )}
                   </div>
                 </div>
-              </div>
+              </section>
 
-              <div className="settings-danger-card">
-                <div className="settings-danger-card__head"><h3>Danger zone</h3></div>
-                <div className="settings-danger-card__body">
-                  <strong>Delete account</strong>
-                  <p>Permanently deletes your account, all reports and cancels your subscription. This cannot be undone.</p>
-                  {deleteConfirmOpen ? (
-                    <div className="settings-danger-confirm">
-                      <p>Are you sure? We recommend downloading your data first.</p>
-                      <div className="settings-danger-actions">
-                        <button
-                          className="button-secondary"
-                          type="button"
-                          onClick={() => setDeleteConfirmOpen(false)}
-                          disabled={deleting}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          className="settings-delete-btn"
-                          aria-label="Permanently delete my account"
-                          onClick={() => void handleDeleteAccount()}
-                          disabled={deleting}
-                        >
-                          {deleting ? (
-                            <span className="button-loading">
-                              <OctagonSpinner size={16} />
-                              Deleting...
-                            </span>
-                          ) : (
-                            "Yes, delete my account"
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className="settings-delete-btn"
-                      onClick={() => setDeleteConfirmOpen(true)}
-                    >
-                      Delete account
-                    </button>
-                  )}
+              <section className="settings-group" aria-labelledby="settings-group-data">
+                <h2 className="settings-group__title" id="settings-group-data">Your data</h2>
+                <div className="settings-row">
+                  <div className="settings-row__label">
+                    <b>Download</b>
+                    <small>Your account and every saved report, as JSON.</small>
+                  </div>
+                  <div className="settings-row__control settings-row__control--end">
+                    <a className="btn btn--secondary" href="/api/auth/me/export">Download data</a>
+                  </div>
                 </div>
-              </div>
-            </>
-          )}
+              </section>
 
+              <section className="settings-group settings-group--danger" aria-labelledby="settings-group-danger">
+                <h2 className="settings-group__title" id="settings-group-danger">Danger zone</h2>
+                <div className="settings-row">
+                  <div className="settings-row__label">
+                    <b>Delete account</b>
+                    <small>
+                      Deletes your account and reports and cancels your subscription. This can&apos;t be undone.
+                    </small>
+                  </div>
+                  <div className="settings-row__control settings-row__control--end">
+                    {deleteConfirmOpen ? (
+                      <div className="settings-danger-confirm">
+                        <p>Are you sure? We recommend downloading your data first.</p>
+                        <div className="settings-danger-actions">
+                          <button
+                            className="btn btn--secondary"
+                            type="button"
+                            onClick={() => setDeleteConfirmOpen(false)}
+                            disabled={deleting}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            className="settings-delete-btn"
+                            aria-label="Permanently delete my account"
+                            onClick={() => void handleDeleteAccount()}
+                            disabled={deleting}
+                          >
+                            {deleting ? busyLabel("Deleting...") : "Yes, delete my account"}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="settings-delete-btn"
+                        onClick={() => setDeleteConfirmOpen(true)}
+                      >
+                        Delete account
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </section>
+            </div>
+          )}
         </main>
       </div>
     </div>

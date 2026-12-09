@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { TRIAL_DAYS } from "./premium";
 
 export type SubscriptionStatus = "FREE" | "ACTIVE" | "PAST_DUE" | "CANCELED";
 
@@ -30,8 +31,7 @@ export function getStripe() {
 }
 
 export function getCheckoutPriceId() {
-  const priceId =
-    process.env.STRIPE_PRICE_ID ?? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
+  const priceId = process.env.STRIPE_PRICE_ID;
 
   if (!priceId) {
     throw new Error("STRIPE_PRICE_ID is not configured.");
@@ -61,6 +61,30 @@ export function subscriptionStatusFromStripe(
 // Only allow same-origin relative paths back into the app after checkout or the
 // billing portal. Rejects anything that could redirect off-site (protocol-relative
 // "//host", absolute URLs, or a bare "/" prefix bypass via backslashes).
+/**
+ * A free trial is for first-time subscribers only: anyone with a past Stripe
+ * subscription on this customer, in any state, checks out without one.
+ */
+export function trialDaysForCustomer(
+  subscriptions: Pick<Stripe.Subscription, "status">[],
+): number | undefined {
+  return subscriptions.length === 0 ? TRIAL_DAYS : undefined;
+}
+
+/**
+ * Stripe sends people straight back to /app, the page that confirms the new
+ * subscription. (Landing on "/" relied on the session-cookie redirect.)
+ */
+export function checkoutReturnUrls(appUrl: string, returnTo: string) {
+  const base = `${appUrl.replace(/\/+$/, "")}/app`;
+  const returnParam = returnTo !== "/" ? `&return_to=${encodeURIComponent(returnTo)}` : "";
+
+  return {
+    success_url: `${base}?checkout=success${returnParam}`,
+    cancel_url: `${base}?checkout=cancelled${returnParam}`,
+  };
+}
+
 export function sanitizeReturnPath(value: unknown, fallback: string): string {
   if (
     typeof value !== "string" ||

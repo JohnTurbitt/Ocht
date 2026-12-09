@@ -16,14 +16,10 @@ export function RoxzoneCard({ analysis }: RoxzoneCardProps) {
   if (!hasRoxzone) {
     return (
       <div className="roxzone-card roxzone-card--empty">
-        <div className="roxzone-card__head">
-          <p className="roxzone-card__eyebrow">Roxzone</p>
-          <h3>Reveal your transition time</h3>
-        </div>
+        <p className="roxzone-card__eyebrow">Roxzone</p>
         <p className="roxzone-card__hint">
-          Add your <strong>official finish time</strong> in the race file and Ocht
-          will isolate your roxzone, the dead time spent moving between runs and
-          stations, where hybrid races are quietly won and lost.
+          Add your <strong>official finish</strong> to the race file to see your
+          transition time and get an exact target gap.
         </p>
       </div>
     );
@@ -48,9 +44,9 @@ export function RoxzoneCard({ analysis }: RoxzoneCardProps) {
 
       <div className="roxzone-card__stats">
         <div>
-          <span>Per transition</span>
+          <span>Per station</span>
           <strong>{formatTime(roxzonePerTransitionSeconds)}</strong>
-          <small>average dead time</small>
+          <small>in and out, on average</small>
         </div>
         <div>
           <span>Official finish</span>

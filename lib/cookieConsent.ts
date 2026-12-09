@@ -1,6 +1,6 @@
 "use client";
 
-export const COOKIE_CONSENT_KEY = "ocht.cookieConsent";
+const COOKIE_CONSENT_KEY = "ocht.cookieConsent";
 export const COOKIE_CONSENT_CHANGE_EVENT = "ocht:cookie-consent-change";
 
 export type CookieConsent = "accepted" | "declined" | null;

@@ -3,6 +3,9 @@ import { InstagramReveal, INSTAGRAM_REVEAL_DURATION_IN_FRAMES } from "./Instagra
 import { OchtDemo, TOTAL_DURATION_IN_FRAMES } from "./OchtDemo";
 import { RecordReveal, RECORD_REVEAL_DURATION_IN_FRAMES } from "./RecordReveal";
 import { SneakPeekVideo } from "./SneakPeekVideo";
+import { PatchesTainReel, PATCHES_TAIN_REEL_FRAMES } from "./patchesTain/PatchesTainReel";
+import { PatchesTainCarousel, CAROUSEL_SLIDES } from "./patchesTain/PatchesTainCarousel";
+import { CampaignPosts, CAMPAIGN_POST_COUNT } from "./patchesTain/CampaignPosts";
 import { SNEAK_PEEK_TOTAL_DURATION_IN_FRAMES } from "./sneakPeekBeats";
 
 export const RemotionRoot: React.FC = () => {
@@ -47,6 +50,38 @@ export const RemotionRoot: React.FC = () => {
         fps={30}
         width={1080}
         height={1080}
+      />
+      <Composition
+        id="PatchesTainVertical"
+        component={PatchesTainReel}
+        durationInFrames={PATCHES_TAIN_REEL_FRAMES}
+        fps={30}
+        width={1080}
+        height={1920}
+      />
+      <Composition
+        id="PatchesTainSquare"
+        component={PatchesTainReel}
+        durationInFrames={PATCHES_TAIN_REEL_FRAMES}
+        fps={30}
+        width={1080}
+        height={1080}
+      />
+      <Composition
+        id="PatchesTainCarousel"
+        component={PatchesTainCarousel}
+        durationInFrames={CAROUSEL_SLIDES}
+        fps={30}
+        width={1080}
+        height={1350}
+      />
+      <Composition
+        id="CampaignPostsPatchesTain"
+        component={CampaignPosts}
+        durationInFrames={CAMPAIGN_POST_COUNT}
+        fps={30}
+        width={1080}
+        height={1350}
       />
     </>
   );

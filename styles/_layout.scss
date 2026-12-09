@@ -12,6 +12,71 @@
 }
 
 /* ── Hero ── */
+// Returning-athlete opener: one quiet line under the tab bar with the last
+// result and the way back into it, in place of the marketing hero.
+.resume-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  // The workspace grid gap already spaces it from the tab bar; pull it a
+  // little closer so it reads as part of the New report tab.
+  margin-top: -10px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.resume-strip__label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.resume-strip__time {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.resume-strip__leak {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.resume-strip__open {
+  width: auto;
+  min-height: 0;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--lime);
+  cursor: pointer;
+}
+
+.resume-strip__open:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.resume-strip__open:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 .hero {
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
   gap: 24px 48px;
@@ -48,7 +113,7 @@
   max-width: none;
   margin: 0;
   font-family: var(--font-mono), var(--font-body), monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -90,7 +155,7 @@
   position: relative;
   padding-left: 18px;
   font-family: var(--font-mono), var(--font-body), monospace;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
@@ -124,33 +189,6 @@
   aspect-ratio: 1;
 }
 
-.hero__octo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  animation: loader-spin 26s linear infinite;
-}
-
-.hero__octo-line {
-  fill: none;
-  stroke: var(--motif-line);
-  stroke-width: 1.5;
-}
-
-.hero__octo-dots circle {
-  fill: var(--motif-dot);
-  opacity: 0.7;
-}
-
-.hero__shield {
-  position: relative;
-  z-index: 1;
-  width: clamp(72px, 18vw, 104px);
-  height: auto;
-  filter: drop-shadow(0 6px 22px color-mix(in srgb, var(--lime) 35%, transparent));
-}
-
 .hero .hero__identity {
   max-width: none;
   margin: 0;
@@ -180,295 +218,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero__octo {
-    animation: none;
-  }
-}
-
-.site-header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  min-height: 64px;
-  padding: 8px clamp(18px, 5vw, 72px);
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 8px 22px rgba(22, 28, 18, 0.06);
-}
-
-.site-header__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  flex: 0 0 auto;
-  text-decoration: none;
-}
-
-.site-header__shield {
-  display: block;
-  flex: 0 0 auto;
-}
-
-.site-header__wordmark {
-  color: var(--ink);
-  font-family: var(--font-display), var(--font-body), sans-serif;
-  font-size: 1.5rem;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-.site-header__wordmark em {
-  color: var(--teal);
-  font-style: normal;
-}
-
-.site-header__nav {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-}
-
-.site-header__nav {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-}
-
-.site-header__actions {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.events-menu {
-  position: relative;
-}
-
-.events-menu__trigger {
-  display: inline-flex;
-  width: auto;
-  min-height: 42px;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  border-color: transparent;
-  border-radius: 0;
-  padding: 0 12px;
-  background: transparent;
-  color: var(--ink);
-}
-
-.events-menu__trigger:hover,
-.events-menu__trigger[aria-expanded="true"] {
-  border-color: var(--line);
-  background: var(--field);
-}
-
-.site-header__nav-link {
-  width: auto;
-  min-height: 0;
-  margin: 0;
-  padding: 0 12px;
-  border: none;
-  background: transparent;
-  color: var(--ink);
-  opacity: 0.75;
-  font-size: 0.85rem;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  height: 42px;
-  border-bottom: 2px solid transparent;
-  box-sizing: border-box;
-  transition: opacity 0.15s ease, border-color 0.15s ease;
-}
-
-.site-header__nav-link:hover,
-.site-header__nav-link:focus-visible {
-  opacity: 1;
-  border-bottom-color: var(--lime);
-}
-
-.events-menu__trigger span {
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg) translateY(-2px);
-}
-
-.events-menu__panel {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 0;
-  z-index: 110;
-  display: grid;
-  width: min(430px, calc(100vw - 32px));
-  gap: 12px;
-  border: 1px solid var(--line);
-  border-radius: 0;
-  padding: 14px;
-  background: var(--panel);
-  box-shadow: 0 16px 42px rgba(22, 28, 18, 0.16);
-}
-
-.events-menu__header strong {
-  display: block;
-  margin-top: 2px;
-  font-size: 1.2rem;
-}
-
-.events-menu__list {
-  display: grid;
-  gap: 8px;
-}
-
-.events-menu__list a {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px;
-  background: var(--field);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.events-menu__list a:hover {
-  border-color: var(--action-bg);
-}
-
-.events-menu__badge {
-  display: inline-grid;
-  min-width: 58px;
-  min-height: 28px;
-  place-items: center;
-  border-radius: 4px;
-  padding: 0 8px;
-  background: var(--action-bg);
-  color: var(--action-text);
-  font-size: 0.78rem;
-  font-weight: 900;
-}
-
-.events-menu__badge--tryka {
-  /* --action-bg (not --lime) so this dark-text-on-bright-fill badge stays
-     legible in light mode too — --lime is now teal in light theme. */
-  background: var(--action-bg);
-  color: #0a1711;
-}
-
-.events-menu__list strong,
-.events-menu__list p,
-.events-menu__list small,
-.events-menu__source {
-  margin: 0;
-}
-
-.events-menu__list p,
-.events-menu__list small,
-.events-menu__source {
-  color: var(--muted);
-  line-height: 1.35;
-}
-
-.events-menu__list small,
-.events-menu__source {
-  font-size: 0.78rem;
-}
-
-.settings-menu {
-  position: relative;
-  z-index: 80;
-  flex: 0 0 auto;
-}
-
-.settings-menu__trigger {
-  display: inline-grid;
-  width: 42px;
-  min-height: 40px;
-  place-items: center;
-  margin: 0;
-  border-color: var(--line);
-  padding: 0;
-  background: var(--field);
-  color: var(--ink);
-}
-
-.settings-menu__trigger svg {
-  width: 21px;
-  height: 21px;
-}
-
-.settings-menu__trigger:hover {
-  border-color: var(--action-bg);
-  background: var(--action-bg);
-  color: var(--action-text);
-}
-
-.settings-menu__panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 90;
-  display: grid;
-  min-width: 240px;
-  gap: 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px;
-  background: var(--panel);
-  box-shadow: var(--shadow);
-}
-
-.settings-menu fieldset {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  border: 0;
-  padding: 0;
-}
-
-.settings-menu legend {
-  color: var(--muted);
-  font-size: 0.76rem;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.settings-menu__switch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.settings-menu__switch button {
-  width: 100%;
-  min-height: 36px;
-  margin: 0;
-  border-color: var(--line);
-  padding: 0 10px;
-  background: var(--field);
-  color: var(--ink);
-}
-
-.settings-menu__switch button:hover,
-.settings-menu__switch button.is-active {
-  border-color: var(--action-bg);
-  background: var(--action-bg);
-  color: var(--action-text);
-}
-
 .intro h1 {
   max-width: 760px;
   margin: 0;
@@ -482,53 +231,6 @@
   color: var(--muted);
   font-size: 1.06rem;
   line-height: 1.6;
-}
-
-.intro-guide {
-  display: grid;
-  max-width: 620px;
-  gap: 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px 14px;
-  background: var(--field);
-}
-
-.intro-guide strong {
-  display: block;
-  color: var(--ink);
-  font-size: 0.94rem;
-}
-
-.intro-guide span {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 0.92rem;
-  line-height: 1.45;
-}
-
-.intro-guide__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.intro-guide__actions button {
-  justify-self: start;
-  width: auto;
-  min-height: 38px;
-  margin: 0;
-  border-color: var(--line);
-  padding: 0 12px;
-  background: var(--field);
-  color: var(--ink);
-}
-
-.intro-guide__actions button:hover {
-  border-color: var(--action-bg);
-  background: var(--action-bg);
-  color: var(--action-text);
 }
 
 .demo-modal {
@@ -631,7 +333,7 @@
      legible in light mode too — --lime is now teal in light theme. */
   background: var(--action-bg);
   color: var(--badge-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 900;
   flex-shrink: 0;
 }
@@ -645,7 +347,7 @@
   grid-column: 2;
   color: var(--muted);
   font-size: 0.88rem;
-  line-height: 1.4;
+  line-height: var(--leading-body);
 }
 
 .demo-modal__example div {
@@ -655,7 +357,7 @@
 .demo-modal__example span {
   margin: 0;
   font-family: var(--font-mono), var(--font-body), monospace;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -680,44 +382,6 @@
   padding: 0 16px;
 }
 
-.demo-modal__actions .button-secondary {
-  border-color: var(--line);
-  background: var(--field);
-  color: var(--ink);
-}
-
-.intro-trust {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 18px 0 10px;
-}
-
-.intro-trust span,
-.intro-trust a {
-  display: inline-flex;
-  min-height: 34px;
-  align-items: center;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 0 12px;
-  background: var(--field);
-  color: var(--ink);
-  font-size: 0.82rem;
-  font-weight: 900;
-  text-decoration: none;
-}
-
-.intro-trust a {
-  border-color: var(--teal);
-  color: var(--teal);
-}
-
-.intro-trust a:hover {
-  background: var(--action-bg);
-  color: var(--action-text);
-}
-
 .intro > *,
 .workspace > *,
 .split-form,
@@ -725,17 +389,6 @@
   min-width: 0;
 }
 
-.quick-stats {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--ink);
-  border-radius: 8px;
-  background: var(--panel);
-  box-shadow: var(--shadow);
-}
-
-.quick-stats div,
 .metric-row div {
   display: flex;
   min-height: 82px;
@@ -746,16 +399,10 @@
   background: var(--surface);
 }
 
-.quick-stats span,
 .metric-row span,
 .metric-row small {
   color: var(--muted);
   font-size: 0.86rem;
-}
-
-.quick-stats strong {
-  font-size: 2.1rem;
-  overflow-wrap: anywhere;
 }
 
 .onboarding {
@@ -978,31 +625,56 @@
   flex-shrink: 0;
 }
 
+// Desktop Record: an outlined pill with a stopwatch, the one control in the
+// tab row with a shape of its own. It fills with the action colour on hover.
 .tab-bar__record {
   order: 5;
   margin-left: auto;
   gap: 8px;
-  border-bottom-color: transparent;
+  border: 1.5px solid var(--lime);
   border-radius: 999px;
-  padding: 6px 18px 6px 6px;
-  background: var(--action-bg);
-  color: var(--action-text);
+  padding: 6px 18px 6px 10px;
+  background: transparent;
+  color: var(--lime);
   font-weight: 800;
   /* .tab-bar__tab's other members are all <button>s (never underlined); this
      one is a next/link <a>, which needs the underline reset explicitly. */
   text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 
 .tab-bar__record:hover,
+.tab-bar__record:focus-visible,
 .tab-bar__record.is-active {
-  border-bottom-color: transparent;
+  border-color: var(--action-bg);
   background: var(--action-bg);
   color: var(--action-text);
 }
 
-.tab-bar__record-badge {
+.tab-bar__record:active {
+  transform: translateY(1px);
+}
+
+// Doubled up so it outranks .record-badge's lime fill (_record-badge.scss
+// loads later); on desktop the stopwatch is a line icon in currentColor.
+.tab-bar__record .tab-bar__record-badge {
   width: 24px;
   height: 24px;
+  background: none;
+}
+
+.tab-bar__record .record-badge__icon {
+  width: 100%;
+  height: 100%;
+}
+
+.tab-bar__record .record-badge__face,
+.tab-bar__record .record-badge__hand {
+  stroke: currentColor;
+}
+
+.tab-bar__record .record-badge__crown {
+  fill: currentColor;
 }
 
 .tab-bar__record-rings {
@@ -1058,46 +730,9 @@
 }
 
 @media (max-width: 640px) {
-  .cookie-banner {
-    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  body:has(.tab-bar) .cookie-banner {
+    bottom: calc(var(--tabbar-h) + var(--tabbar-raise) + 12px + env(safe-area-inset-bottom, 0px));
   }
-}
-
-.events-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: grid;
-  align-items: end;
-  background: var(--overlay);
-}
-
-.events-sheet__panel {
-  position: relative;
-  width: 100%;
-  max-height: 82dvh;
-  overflow-y: auto;
-  border-top: 1px solid var(--line);
-  border-radius: 16px 16px 0 0;
-  padding: 22px 16px calc(20px + env(safe-area-inset-bottom, 0px));
-  background: var(--panel);
-  box-shadow: var(--shadow);
-}
-
-.events-sheet__close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 1;
-  width: auto;
-  min-height: 34px;
-  margin: 0;
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--field);
-  color: var(--ink);
-  font-weight: 800;
 }
 
 /* Mobile: turn the top tab bar into a sticky bottom nav */
@@ -1125,9 +760,10 @@
     border-radius: 10px;
     background: transparent;
     color: var(--muted);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 800;
-    letter-spacing: 0.04em;
+    // Zero tracking lets 12px/800 labels fit five columns at 375px.
+    letter-spacing: 0;
   }
 
   .tab-bar__tab:hover {
@@ -1147,7 +783,7 @@
   }
 
   .tab-bar__label {
-    font-size: 0.66rem;
+    font-size: 0.75rem;
   }
 
   .tab-bar__tab
@@ -1158,7 +794,7 @@
     margin-right: -26px;
     min-width: 18px;
     height: 18px;
-    font-size: 0.66rem;
+    font-size: 0.6875rem;
   }
 
   // The record link needs an explicit height so its raised badge's negative
@@ -1182,13 +818,37 @@
     padding: 0;
   }
 
-  .tab-bar__record-badge {
+  // Mobile: the raised lime circle returns, with a dark stopwatch.
+  .tab-bar__record,
+  .tab-bar__record:hover,
+  .tab-bar__record:focus-visible,
+  .tab-bar__record.is-active {
+    border: none;
+    background: transparent;
+  }
+
+  .tab-bar__record .record-badge__icon {
+    width: 58%;
+    height: 58%;
+  }
+
+  .tab-bar__record .record-badge__face,
+  .tab-bar__record .record-badge__hand {
+    stroke: #0e1914;
+  }
+
+  .tab-bar__record .record-badge__crown {
+    fill: #0e1914;
+  }
+
+  .tab-bar__record .tab-bar__record-badge {
     position: absolute;
     top: -30px;
     left: 50%;
     transform: translateX(-50%);
     width: 62px;
     height: 62px;
+    background: radial-gradient(circle at 35% 30%, #d8ff6a, #b6ef00 60%, #94c700 100%);
     box-shadow:
       0 8px 20px -4px rgba(200, 255, 46, 0.45),
       0 0 0 6px var(--panel);
@@ -1220,7 +880,7 @@
     left: 50%;
     transform: translateX(-50%);
     color: var(--lime);
-    font-size: 0.6rem;
+    font-size: 0.75rem;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1229,8 +889,16 @@
     }
   }
 
-  body {
-    padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+  // Only pages that render the tab bar reserve room for it (the live tracker
+  // and marketing pages have none).
+  body:has(.tab-bar) {
+    padding-bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  // The bottom edge belongs to the tab bar; back-to-top would sit hidden
+  // behind it while still taking keyboard focus.
+  body:has(.tab-bar) .scroll-top {
+    display: none;
   }
 }
 
@@ -1245,26 +913,39 @@
   }
 }
 
+// Same left/right edge as .site-header and .workspace: a 1120px column,
+// centred, with the shared gutter.
+$content-gutter: clamp(18px, 5vw, 72px);
+$content-inline: max($content-gutter, calc((100% - 1120px) / 2 + #{$content-gutter}));
+
+// Skip-link and back-to-top target: focusable from script only, so it needs
+// no ring of its own around the whole page.
+main[tabindex="-1"]:focus {
+  outline: none;
+}
+
+// Back to top sits on the content column's right edge. It is a cut-corner
+// .btn, so the focus ring is drawn inside the shape (clip-path would cut an
+// outer one off).
 .scroll-top {
   position: fixed;
-  right: clamp(16px, 4vw, 34px);
+  right: $content-inline;
   bottom: 22px;
   z-index: 20;
-  width: auto;
   min-height: 44px;
-  margin: 0;
-  border-color: var(--teal);
-  padding: 0 16px;
-  background: var(--teal);
-  color: var(--panel);
-  box-shadow: var(--shadow);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28));
   opacity: 0;
   pointer-events: none;
   transform: translateY(10px);
   transition:
-    bottom 160ms ease,
-    opacity 160ms ease,
-    transform 160ms ease;
+    bottom 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scroll-top:focus-visible {
+  outline-offset: -5px;
+  box-shadow: none;
 }
 
 .scroll-top--visible {
@@ -1273,99 +954,196 @@
   transform: translateY(0);
 }
 
-.scroll-top:hover {
-  background: var(--button-hover);
+@media (prefers-reduced-motion: reduce) {
+  .scroll-top {
+    transform: none;
+    transition: opacity 1ms linear;
+  }
 }
 
+// ── Site footer: the closing band on every page but the live tracker ──
 .site-footer {
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 24px clamp(18px, 5vw, 72px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 40px 56px;
+  padding: 56px $content-inline 28px;
   border-top: 1px solid var(--line);
   background: var(--surface-strong);
   color: var(--muted);
 }
 
-.site-footer div,
-.site-footer nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 18px;
+.site-footer__brand {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.site-footer__brand p {
+  max-width: 30ch;
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.site-footer__mark {
+  display: inline-flex;
   align-items: center;
-}
-
-.site-footer strong {
-  color: var(--ink);
-}
-
-.site-footer a,
-.legal-page a {
-  color: var(--teal);
-  font-weight: 800;
+  justify-self: start;
+  gap: 9px;
+  min-height: 44px;
   text-decoration: none;
 }
 
-.site-footer a:hover,
-.legal-page a:hover {
-  text-decoration: underline;
+.site-footer__nav {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 32px 56px;
 }
 
-.site-footer__link {
-  width: auto;
-  min-height: 0;
-  margin-top: 0;
-  border: none;
-  background: none;
+.site-footer__group h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.site-footer__group ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
   padding: 0;
+  list-style: none;
+}
+
+// Links and the cookie button share one look. :where() keeps the reset from
+// out-ranking the global button rules' hover and focus states.
+.site-footer__group a,
+:where(.site-footer__group) button {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 32px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--muted);
   font: inherit;
-  color: var(--teal);
-  font-weight: 800;
+  font-size: 0.94rem;
+  font-weight: 500;
+  text-align: left;
   text-decoration: none;
   cursor: pointer;
+  transition: color 140ms ease;
 }
 
-.site-footer__link:hover {
+.site-footer__group a:hover,
+.site-footer__group button:hover {
   background: none;
+  color: var(--ink);
   text-decoration: underline;
+  text-decoration-color: var(--lime);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
 }
 
+.site-footer__group a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.site-footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+// ── Trust pages (privacy, terms, refunds, contact, calculations) ──
+// Left-aligned on the header's column; prose capped at a readable measure.
 .legal-page {
-  max-width: 820px;
-  min-height: calc(100vh - 86px);
-  margin: 0 auto;
-  padding: 56px clamp(18px, 5vw, 72px);
+  padding: 56px $content-inline 96px;
 }
 
-.legal-page__back {
-  display: inline-flex;
-  margin-bottom: 28px;
+.legal-page > * {
+  max-width: 68ch;
 }
 
 .legal-page h1 {
-  margin: 0 0 18px;
-  font-size: clamp(2.3rem, 6vw, 4.8rem);
+  margin: 0 0 12px;
+  font-size: clamp(2.3rem, 5.5vw, 4.2rem);
   line-height: 0.98;
   letter-spacing: 0;
 }
 
-.legal-page h2 {
-  margin: 34px 0 10px;
-  font-size: clamp(1.25rem, 3vw, 1.75rem);
+.legal-page__updated {
+  margin: 0 0 32px;
+  color: var(--muted);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.legal-page p {
+.legal-page h2 {
+  margin: 44px 0 10px;
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
+}
+
+// :where() keeps these at one class of specificity, so .legal-page__note
+// and .legal-page__updated below can still set their own size.
+.legal-page :where(p, li) {
   color: var(--muted);
   font-size: 1.03rem;
   line-height: 1.65;
 }
 
+.legal-page ul {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding-left: 1.2em;
+}
+
+.legal-page li::marker {
+  color: var(--teal);
+}
+
+.legal-page strong {
+  color: var(--ink);
+}
+
+.legal-page a {
+  color: var(--teal);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.legal-page a:hover {
+  text-decoration-thickness: 2px;
+}
+
 .legal-page__note {
-  margin-top: 36px;
+  margin-top: 40px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
-  font-size: 0.94rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .legal-form {
@@ -1401,24 +1179,40 @@
 }
 
 .dev-mode-badge {
-  // Fixed and out of the header's flex flow on purpose: as an inline flex
-  // item it could push the header to wrap onto two lines on narrow
-  // viewports, growing it past the height `.report-jump-nav`'s sticky
-  // `top: 72px` assumes and hiding the jump nav underneath the header.
+  // A reminder that this is the dev build, pinned to the far left of the
+  // screen. It sits outside the header: the header's backdrop-filter would
+  // make it the containing block and trap a fixed child inside the bar.
   position: fixed;
-  right: 12px;
-  bottom: 12px;
-  z-index: 300;
+  top: 16px;
+  left: 12px;
+  z-index: 101;
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
   border: 1px solid #7a5a00;
+  border-radius: 999px;
+  padding: 3px 10px;
   background: #ffb020;
   color: #1a1300;
   font-family: var(--font-mono), monospace;
-  font-size: 0.62rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
+  white-space: nowrap;
   pointer-events: none;
+}
+
+// Where the left gutter is too narrow for the pill, an amber line along the
+// top edge of the screen carries the same reminder without covering the logo.
+@media (max-width: 1199px) {
+  .dev-mode-badge {
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 3px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    color: transparent;
+  }
 }

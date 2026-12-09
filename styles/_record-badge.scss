@@ -10,16 +10,36 @@
 }
 
 .record-badge__icon {
-  width: 60%;
-  height: 60%;
+  width: 62%;
+  height: 62%;
 }
 
-.record-badge__shield {
-  fill: rgba(14, 25, 20, 0.08);
+.record-badge__crown {
+  fill: #0e1914;
+}
+
+.record-badge__face {
+  fill: none;
   stroke: #0e1914;
   stroke-width: 2;
 }
 
-.record-badge__glyph {
-  fill: #0e1914;
+.record-badge__hand {
+  stroke: #0e1914;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transform-origin: 12px 13px;
+  animation: record-badge-sweep 4s linear infinite;
+}
+
+@keyframes record-badge-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-badge__hand {
+    animation: none;
+  }
 }

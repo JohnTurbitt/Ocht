@@ -1,7 +1,11 @@
 // styles/_hybrid-racing.scss
-// Shared layout for the HYROX/TRYKA SEO explainer pages. Mirrors the
-// landing-page hero pattern (fixed dark hero band, themed sections below)
-// so these pages feel like the same site, not a bolted-on blog.
+// Shared layout for the HYROX/TRYKA SEO explainer pages and the pacing
+// calculator. Mirrors the landing-page hero pattern (fixed dark hero band,
+// themed sections below) so these pages feel like the same site, not a
+// bolted-on blog.
+
+// One reading column for every section, so left edges line up down the page.
+$format-column: 46rem;
 
 .format-page {
   background: var(--paper);
@@ -16,21 +20,17 @@
   overflow: hidden;
 }
 
+// The calculator has no photo: one column, sized to its text.
+.format-hero--plain {
+  grid-template-columns: 1fr;
+  min-height: 0;
+}
+
 .format-hero__text {
   padding: 56px 48px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-}
-
-.format-hero__eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--lime);
-  font-weight: 600;
-  margin: 0 0 12px;
 }
 
 .format-hero__text h1 {
@@ -39,13 +39,35 @@
   line-height: 1.05;
   font-weight: 800;
   margin: 0 0 16px;
+  text-wrap: balance;
 }
 
 .format-hero__dek {
   font-size: 1rem;
   color: rgba(244, 247, 239, 0.75);
-  max-width: 32rem;
-  margin: 0 0 28px;
+  max-width: 34rem;
+  margin: 0;
+}
+
+.format-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 28px;
+}
+
+.format-hero__secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #f4f7ef;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #c8ff2e;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 
 .format-hero__photo {
@@ -78,6 +100,7 @@
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .format-quick-facts__label {
@@ -87,29 +110,28 @@
   letter-spacing: 0.06em;
 }
 
-.format-body {
+.format-body,
+.format-sequence {
   padding: 48px;
-  max-width: 44rem;
+  max-width: $format-column;
   margin: 0 auto;
 }
 
-.format-body h2 {
+.format-body h2,
+.format-sequence h2 {
   font-family: var(--font-display);
   font-size: clamp(1.4rem, 2.6vw, 1.8rem);
   font-weight: 800;
   color: var(--ink);
   margin: 0 0 16px;
+  text-wrap: balance;
 }
 
-.format-body h3 {
+.format-body p,
+.format-sequence__lede {
+  max-width: 65ch;
   font-size: 1rem;
-  color: var(--ink);
-  margin: 20px 0 6px;
-}
-
-.format-body p {
-  font-size: 0.95rem;
-  line-height: 1.65;
+  line-height: 1.7;
   color: var(--muted);
   margin: 0 0 16px;
 }
@@ -118,58 +140,245 @@
   margin-bottom: 0;
 }
 
-.format-body--callout {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  max-width: 52rem;
+.format-body strong {
+  color: var(--ink);
 }
 
-.format-station-grid {
-  padding: 48px;
-  max-width: 52rem;
-  margin: 0 auto;
+.format-body a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--lime);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 
-.format-station-grid h2 {
+.format-body a:hover {
+  text-decoration-thickness: 3px;
+}
+
+// Divisions: short term-and-meaning pairs.
+.format-terms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+  margin: 0;
+}
+
+.format-terms dt {
   font-family: var(--font-display);
-  font-size: clamp(1.4rem, 2.6vw, 1.8rem);
+  font-size: 1.1rem;
   font-weight: 800;
   color: var(--ink);
-  margin: 0 0 24px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
-.format-station-grid__grid {
+.format-terms dd {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+// ── Race sequence: the course in order, drawn to scale ──────────────
+.format-sequence__list {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.format-sequence__leg {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 12px;
 }
 
-.format-station-grid__item {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 18px;
+.format-sequence__leg.is-run {
+  padding: 8px 0;
 }
 
-.format-station-grid__index {
+.format-sequence__leg.is-station {
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.format-sequence__mark {
+  padding-top: 2px;
+  color: var(--lime);
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 700;
-  color: var(--lime);
 }
 
-.format-station-grid__item h3 {
-  font-size: 0.95rem;
-  color: var(--ink);
-  margin: 8px 0 6px;
+.format-sequence__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.format-station-grid__item p {
-  font-size: 0.82rem;
-  color: var(--muted);
-  line-height: 1.5;
+.format-sequence__leg h3 {
   margin: 0;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.format-sequence__run {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.format-sequence__time {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.is-run .format-sequence__time {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.format-sequence__bar {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--lime);
+}
+
+.is-run .format-sequence__bar {
+  height: 2px;
+  background: var(--line);
+}
+
+.format-sequence__leg p {
+  margin: 8px 0 0;
+  max-width: 60ch;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.format-sequence__foot {
+  margin: 16px 0 0 calc(2.5rem + 12px);
+  max-width: 60ch;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+// ── HYROX vs TRYKA table ─────────────────────────────────────────────
+.format-compare {
+  margin-top: 24px;
+  overflow-x: auto;
+}
+
+.format-compare table {
+  width: 100%;
+  min-width: 34rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.format-compare th,
+.format-compare td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.format-compare thead th {
+  border-bottom: 2px solid var(--line);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.format-compare thead th.is-highlight {
+  border-bottom-color: var(--lime);
+}
+
+.format-compare tbody th {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.format-compare td {
+  color: var(--muted);
+}
+
+.format-compare td.is-highlight {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+// ── FAQ ──────────────────────────────────────────────────────────────
+.format-faq details {
+  border-bottom: 1px solid var(--line);
+}
+
+.format-faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 10px 0;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.format-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+// A drawn chevron that turns when the answer opens.
+.format-faq summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--lime);
+  border-bottom: 2px solid var(--lime);
+  transform: rotate(45deg) translateY(-3px);
+  transition: transform 0.2s ease;
+}
+
+.format-faq details[open] summary::after {
+  transform: rotate(225deg) translateY(-3px);
+}
+
+.format-faq summary:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+.format-faq details p {
+  margin: 0 0 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .format-faq summary::after {
+    transition: none;
+  }
 }
 
 @media (max-width: 760px) {
@@ -191,11 +400,15 @@
 
   .format-quick-facts,
   .format-body,
-  .format-station-grid {
+  .format-sequence {
     padding: 32px 24px;
   }
 
-  .format-station-grid__grid {
+  .format-quick-facts {
+    gap: 20px 28px;
+  }
+
+  .format-terms {
     grid-template-columns: 1fr;
   }
 }

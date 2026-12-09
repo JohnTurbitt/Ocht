@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { EventsList } from "./EventsList";
+import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
+import { EventsList, countdownLabel, daysUntil, shortEventName, splitEvents } from "./EventsList";
 
+/**
+ * The next race as a chip in the header ("BIRMINGHAM · 11D"); it opens the
+ * full race calendar beneath it.
+ */
 export function UpcomingEventsMenu() {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const next = splitEvents().upcoming[0];
+  const days = next ? daysUntil(next.startDate) : null;
 
   useEffect(() => {
     if (!open) {
@@ -13,10 +21,7 @@ export function UpcomingEventsMenu() {
     }
 
     function handlePointerDown(event: PointerEvent) {
-      if (
-        menuRef.current &&
-        !menuRef.current.contains(event.target as Node)
-      ) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setOpen(false);
       }
     }
@@ -24,6 +29,7 @@ export function UpcomingEventsMenu() {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     }
 
@@ -36,19 +42,42 @@ export function UpcomingEventsMenu() {
     };
   }, [open]);
 
+  // Tabbing out of the calendar closes it rather than leaving it hanging open.
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    if (open && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setOpen(false);
+    }
+  }
+
   return (
-    <div className="events-menu" ref={menuRef}>
+    <div className="events-menu" ref={menuRef} onBlur={handleBlur}>
       <button
-        className="events-menu__trigger"
+        ref={triggerRef}
+        className="race-chip"
         type="button"
         onClick={() => setOpen((isOpen) => !isOpen)}
         aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-controls={open ? panelId : undefined}
+        aria-label={
+          next && days !== null
+            ? `Race calendar. Next: ${next.series} ${shortEventName(next)}, ${days <= 1 ? countdownLabel(days).toLowerCase() : `in ${days} days`}`
+            : "Race calendar"
+        }
       >
-        Events
-        <span aria-hidden="true" />
+        <span className={`race-chip__dot race-chip__dot--${next?.series.toLowerCase() ?? "none"}`} aria-hidden="true" />
+        {next && days !== null ? (
+          <>
+            <span className="race-chip__name">{shortEventName(next)}</span>
+            <span className="race-chip__days">{countdownLabel(days)}</span>
+          </>
+        ) : (
+          <span className="race-chip__name">Races</span>
+        )}
+        <span className="race-chip__caret" aria-hidden="true" />
       </button>
       {open ? (
-        <div className="events-menu__panel">
+        <div className="events-menu__panel race-calendar" id={panelId} role="dialog" aria-label="Race calendar">
           <EventsList />
         </div>
       ) : null}

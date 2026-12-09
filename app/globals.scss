@@ -2,13 +2,18 @@
 @use "../styles/buttons";
 @use "../styles/layout";
 @use "../styles/auth";
+@use "../styles/auth-dialog";
 @use "../styles/hints";
 @use "../styles/forms";
 @use "../styles/report";
 @use "../styles/simulator";
 @use "../styles/calculations";
 @use "../styles/history";
+@use "../styles/compare-records";
+@use "../styles/patches";
 @use "../styles/loader";
+@use "../styles/orbit";
+@use "../styles/premium";
 @use "../styles/share";
 @use "../styles/toast";
 @use "../styles/responsive";
@@ -16,6 +21,7 @@
 @use "../styles/onboarding";
 @use "../styles/settings";
 @use "../styles/events";
+@use "../styles/site-header";
 @use "../styles/landing";
 @use "../styles/hybrid-racing";
 @use "../styles/pacing-calculator";

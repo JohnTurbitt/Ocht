@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildAnalysis, Level, Station, StationKey } from "@/lib/analysis";
+import { buildAnalysis, Level, parseTime, Station, StationKey } from "@/lib/analysis";
 import { requireCurrentUser } from "@/lib/apiAuth";
 import { readString } from "@/lib/apiValidation";
 import { logServerError } from "@/lib/logging";
@@ -21,6 +21,7 @@ import {
   sanitizeTrainingContext,
 } from "@/lib/trainingContext";
 import { validateReportInput } from "@/lib/validation";
+import { RaceEvent, sanitizeRaceEvent, seriesForFormat } from "@/lib/raceEvent";
 
 const levels: Level[] = ["starter", "competitive", "elite"];
 
@@ -41,6 +42,8 @@ type ReportPayload = {
   stationDefinitions: Station[];
   stationSplits: Record<StationKey, string>;
   trainingContext?: TrainingContext;
+  raceEvent?: RaceEvent;
+  officialFinishTime?: string;
 };
 
 function parseStationDefinitions(value: unknown): Station[] {
@@ -85,6 +88,18 @@ function parseReportPayload(payload: unknown): {
   const trainingContext = sanitizeTrainingContext(
     (record as Record<string, unknown>).trainingContext,
   );
+  // An official race must match the race format's series; custom can't be official.
+  const raceEventValue = sanitizeRaceEvent((record as Record<string, unknown>).raceEvent);
+  const raceEvent =
+    raceEventValue && raceEventValue.series === seriesForFormat(raceFormat)
+      ? raceEventValue
+      : undefined;
+  // The chip time is optional; keep it only when it reads as a real race time.
+  const officialFinishValue = readString((record as Record<string, unknown>).officialFinishTime);
+  const officialFinishTime =
+    /^\d{1,2}:\d{2}(:\d{2})?$/.test(officialFinishValue) && parseTime(officialFinishValue) > 0
+      ? officialFinishValue
+      : undefined;
   const errors: string[] = [];
   const stationDefinitions =
     raceFormat === "custom"
@@ -150,6 +165,8 @@ function parseReportPayload(payload: unknown): {
         trainingContext && hasTrainingContext(trainingContext)
           ? trainingContext
           : undefined,
+      raceEvent,
+      officialFinishTime,
     },
   };
 }
@@ -179,6 +196,8 @@ export async function GET(request: NextRequest) {
           runSplits: report.runSplits,
           stationSplits: report.stationSplits as Record<StationKey, string>,
           trainingContext: report.trainingContext,
+          raceEvent: report.raceEvent,
+          officialFinishTime: report.officialFinishTime,
           finishSeconds: report.finishSeconds,
           predictedTargetSeconds: report.predictedTargetSeconds,
           topLeakLabel: report.topLeakLabel,
@@ -222,14 +241,18 @@ export async function POST(request: NextRequest) {
 
     // Recompute analysis server-side instead of trusting client-submitted totals.
     // That keeps saved reports consistent with the current deterministic model.
+    // Use the parsed station list: for a custom race it's the athlete's own
+    // stations (the format's standard list is empty for custom).
     const analysis = buildAnalysis(
       parsed.value.goal,
       parsed.value.targetTime,
       parsed.value.level,
       parsed.value.runs,
       parsed.value.stationSplits,
-      getRaceFormatStations(parsed.value.raceFormat),
+      parsed.value.stationDefinitions,
       parsed.value.raceFormat,
+      parsed.value.officialFinishTime ?? "",
+      parsed.value.raceEvent?.division ?? "open",
     );
     const reportData = toPersistableRaceReport({ ...parsed.value, analysis });
     const report = await prisma.raceReport.create({
@@ -241,6 +264,8 @@ export async function POST(request: NextRequest) {
         runSplits: reportData.runSplits,
         stationSplits: reportData.stationSplits,
         trainingContext: reportData.trainingContext,
+        raceEvent: reportData.raceEvent,
+        officialFinishTime: reportData.officialFinishTime,
         finishSeconds: reportData.finishSeconds,
         predictedTargetSeconds: reportData.predictedTargetSeconds,
         topLeakLabel: reportData.topLeakLabel,

@@ -1,4 +1,6 @@
-export type AdminSubscriptionStatus = "FREE" | "ACTIVE" | "PAST_DUE" | "CANCELED";
+import type { SubscriptionStatus } from "./billing";
+
+export type AdminSubscriptionStatus = SubscriptionStatus;
 export type AdminSubscriptionOverride = "COMP" | "DISABLED";
 export type AdminOverrideAction = "GRANT_COMP" | "DISABLE" | "CLEAR_OVERRIDE";
 

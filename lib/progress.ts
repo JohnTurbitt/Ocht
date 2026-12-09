@@ -1,4 +1,5 @@
-import { buildAnalysis } from "./analysis";
+import { buildAnalysis, parseTime } from "./analysis";
+import { distinctRaces } from "./raceHistory";
 import { RaceFormat, getRaceFormatStations, raceFormatLabels } from "./raceFormats";
 import { calculateRaceReadiness } from "./readiness";
 import { SavedReport } from "./reportStorage";
@@ -59,7 +60,7 @@ export function groupKeyForReport(report: SavedReport): string {
   return `custom:${report.runs.length}:${signature}`;
 }
 
-export function groupLabelForReport(report: SavedReport): string {
+function groupLabelForReport(report: SavedReport): string {
   const format = reportFormat(report);
 
   if (format !== "custom") {
@@ -73,20 +74,30 @@ export function groupLabelForReport(report: SavedReport): string {
   return `Custom · ${report.runs.length}r/${stationCount}s`;
 }
 
-function toPoint(report: SavedReport): ProgressPoint {
+/**
+ * Rebuilds a saved report's analysis with everything it was saved with: its
+ * stations, official finish and division. Every view of a past race goes
+ * through here so they can't disagree.
+ */
+export function analysisForReport(report: SavedReport) {
   const raceFormat = reportFormat(report);
-  const stationDefinitions =
-    report.stationDefinitions ?? getRaceFormatStations(raceFormat);
-  const analysis = buildAnalysis(
+
+  return buildAnalysis(
     report.goal,
     report.targetTime,
     report.level,
     report.runs,
     report.stationSplits,
-    stationDefinitions,
+    report.stationDefinitions ?? getRaceFormatStations(raceFormat),
     raceFormat,
     report.officialFinishTime ?? "",
+    report.raceEvent?.division ?? "open",
   );
+}
+
+function toPoint(report: SavedReport): ProgressPoint {
+  const raceFormat = reportFormat(report);
+  const analysis = analysisForReport(report);
 
   return {
     id: report.id,
@@ -180,4 +191,64 @@ export function isNewPersonalBest(
   const best = Math.min(...sameGroup.map((report) => report.finishSeconds));
 
   return finishSeconds < best;
+}
+
+// ---------------------------------------------------------------------------
+// Station trends: each station's time across races in the same format.
+
+export type StationTrend = {
+  key: string;
+  label: string;
+  /** Oldest race first. */
+  values: number[];
+  bestSeconds: number;
+  /** Latest minus first; negative is faster. */
+  changeSeconds: number;
+};
+
+const MIN_RACES_FOR_TREND = 3;
+
+export function buildStationTrends(reports: SavedReport[]): StationTrend[] {
+  const latest = [...reports].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+
+  if (!latest) {
+    return [];
+  }
+
+  // Doubles and relay partners share stations, so their splits only compare
+  // with other team races, never with solo ones.
+  const isTeam = (report: SavedReport) =>
+    report.raceEvent?.division === "doubles" || report.raceEvent?.division === "relay";
+  const group = groupKeyForReport(latest);
+  const races = distinctRaces(
+    reports.filter(
+      (report) => groupKeyForReport(report) === group && isTeam(report) === isTeam(latest),
+    ),
+  );
+
+  if (races.length < MIN_RACES_FOR_TREND) {
+    return [];
+  }
+
+  const stationList = latest.stationDefinitions ?? getRaceFormatStations(reportFormat(latest));
+
+  return stationList.flatMap((station) => {
+    const values = races
+      .map((race) => parseTime(race.stationSplits[station.key]))
+      .filter((seconds) => seconds > 0);
+
+    if (values.length < MIN_RACES_FOR_TREND) {
+      return [];
+    }
+
+    return [
+      {
+        key: station.key,
+        label: station.label,
+        values,
+        bestSeconds: Math.min(...values),
+        changeSeconds: values[values.length - 1] - values[0],
+      },
+    ];
+  });
 }

@@ -1,11 +1,8 @@
 /**
- * The shield mark on a solid lime circle — used for the "Record live" nav
+ * The stopwatch mark on a solid lime circle — used for the "Record live" nav
  * entry point (the raised mobile bottom-nav button and the desktop tab-row
- * pill; see docs/superpowers/specs/2026-08-24-nav-redesign.md). Renders its
- * own copy of the shield path with inverted (dark-on-lime) coloring, since
- * OchtShield's fills are hardcoded to brand lime for the opposite case (a
- * lime shield on a dark background) — the same kind of duplication
- * ReportGenerationOverlay's ring already uses, for the same reason.
+ * pill). The hand sweeps slowly to say "this starts the race clock"; it holds
+ * still for reduced motion (see _record-badge.scss).
  *
  * Sizing is controlled entirely by the wrapping element's CSS (width/height
  * on `.record-badge`), not a prop — it renders at two very different sizes
@@ -17,22 +14,10 @@ export function RecordBadge({ className }: { className?: string }) {
       className={className ? `record-badge ${className}` : "record-badge"}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 64 78" className="record-badge__icon">
-        <path
-          className="record-badge__shield"
-          d="M32 2L62 16V44C62 60 32 76 32 76C32 76 2 60 2 44V16L32 2Z"
-        />
-        <text
-          className="record-badge__glyph"
-          x="32"
-          y="52"
-          textAnchor="middle"
-          fontFamily="var(--font-display), sans-serif"
-          fontWeight="900"
-          fontSize="34"
-        >
-          8
-        </text>
+      <svg viewBox="0 0 24 24" className="record-badge__icon">
+        <rect className="record-badge__crown" x="10" y="1" width="4" height="3" rx="1" />
+        <circle className="record-badge__face" cx="12" cy="13" r="8.5" />
+        <line className="record-badge__hand" x1="12" y1="13" x2="12" y2="7.5" />
       </svg>
     </span>
   );

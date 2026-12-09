@@ -34,21 +34,36 @@ function stationByKey(key: StationKey) {
   return station;
 }
 
-const trykaStationOverrides: Record<StationKey, string> = {
-  ski: "SkiErg 1,000m",
-  sledPush: "Farmers Carry 200m",
-  sledPull: "Ram Thrusters 60 reps",
-  burpees: "Sled Push 50m",
-  row: "Sled Pull 50m",
-  farmers: "Rower 1,000m",
-  lunges: "Walking Lunges 100m",
-  wallBalls: "Burpee Broad Jumps 80m",
+// TRYKA reuses the eight split keys so saved reports keep loading, but its
+// stations run in a different order. Each slot takes its benchmark and
+// coaching from the HYROX station doing the same exercise, not from the HYROX
+// station that shares its key. Loads may differ from HYROX; no TRYKA split
+// data is published yet, so these are the closest available reference.
+const trykaStationSlots: { key: StationKey; label: string; exercise: StationKey | null }[] = [
+  { key: "ski", label: "SkiErg 1,000m", exercise: "ski" },
+  { key: "sledPush", label: "Farmers Carry 200m", exercise: "farmers" },
+  { key: "sledPull", label: "Ram Thrusters 60 reps", exercise: null },
+  { key: "burpees", label: "Sled Push 50m", exercise: "sledPush" },
+  { key: "row", label: "Sled Pull 50m", exercise: "sledPull" },
+  { key: "farmers", label: "Rower 1,000m", exercise: "row" },
+  { key: "lunges", label: "Walking Lunges 100m", exercise: "lunges" },
+  { key: "wallBalls", label: "Burpee Broad Jumps 80m", exercise: "burpees" },
+];
+
+// Ram thrusters have no HYROX equivalent; provisional until TRYKA publishes splits.
+const ramThrusters: Omit<Station, "key" | "label"> = {
+  benchmarkSec: { starter: 270, competitive: 225, elite: 180 },
+  recoverability: 0.7,
+  raceImpact: 0.9,
+  guidance:
+    "Plan your thruster sets before you start and break before failure. Drive from the legs and keep the ram close.",
 };
 
 function buildTrykaStations(): Station[] {
-  return (Object.keys(trykaStationOverrides) as StationKey[]).map((key) => ({
-    ...stationByKey(key),
-    label: trykaStationOverrides[key],
+  return trykaStationSlots.map(({ key, label, exercise }) => ({
+    ...(exercise ? stationByKey(exercise) : ramThrusters),
+    key,
+    label,
   }));
 }
 

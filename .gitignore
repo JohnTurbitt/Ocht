@@ -1,17 +1,24 @@
 .next
 node_modules
 dist
-.env
-.env.local
-.env.*.local
 *.log
-dev-server*.log
 tsconfig.tsbuildinfo
+.vercel
+.worktrees/
+
+# Env files hold secrets; only the template is committed.
+.env*
+!.env.example
+
 video/node_modules
 video/out
-.superpowers/
-.vercel
-.env*
-.worktrees/
 branding/
 campaigns/
+
+# Local assistant and design tooling: kept on disk, out of the repo.
+.claude/
+.agents/
+skills-lock.json
+.superpowers/
+.impeccable/
+docs/

@@ -1,7 +1,7 @@
 import { Level } from "./analysis";
+import type { SubscriptionStatus } from "./billing";
 
 type AthleteLevel = "STARTER" | "COMPETITIVE" | "ELITE";
-type SubscriptionStatus = "FREE" | "ACTIVE" | "PAST_DUE" | "CANCELED";
 
 export type PublicUser = {
   id: string;
@@ -21,7 +21,7 @@ export const athleteLevelByLevel: Record<Level, AthleteLevel> = {
   elite: "ELITE",
 };
 
-export const levelByAthleteLevel: Record<AthleteLevel, Level> = {
+const levelByAthleteLevel: Record<AthleteLevel, Level> = {
   STARTER: "starter",
   COMPETITIVE: "competitive",
   ELITE: "elite",

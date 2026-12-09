@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  avatarColors,
-  persistAvatarColor,
-  persistAvatarIcon,
   persistDistanceUnit,
+  persistPatchOffsets,
   persistTheme,
-  readAvatarColor,
-  readAvatarIcon,
+  readPatchOffsets,
   readPreferredDistanceUnit,
   readPreferredTheme,
+  readThemePreference,
+  resolveTheme,
 } from "./preferences";
 
 function makeStorage() {
@@ -58,28 +57,32 @@ describe("theme preference", () => {
     persistTheme("light");
     expect(readPreferredTheme()).toBe("light");
   });
-});
 
-describe("avatar colour preference", () => {
-  it("defaults to the first palette colour", () => {
-    expect(readAvatarColor()).toBe(avatarColors[0]);
-  });
+  it("keeps a saved system preference and resolves it from the device", () => {
+    persistTheme("system");
+    expect(readThemePreference()).toBe("system");
 
-  it("round-trips a valid palette colour", () => {
-    persistAvatarColor(avatarColors[2]);
-    expect(readAvatarColor()).toBe(avatarColors[2]);
-  });
+    // The stub answers every media query with `prefersDark`; the resolver asks
+    // "(prefers-color-scheme: light)", so true here means a light device.
+    prefersDark = true;
+    expect(readPreferredTheme()).toBe("light");
+    expect(resolveTheme("system")).toBe("light");
 
-  it("ignores a colour outside the palette", () => {
-    persistAvatarColor("#123456");
-    expect(readAvatarColor()).toBe(avatarColors[0]);
+    prefersDark = false;
+    expect(readPreferredTheme()).toBe("dark");
   });
 });
 
-describe("avatar icon preference", () => {
-  it("defaults to the initial and round-trips a saved icon", () => {
-    expect(readAvatarIcon()).toBe("initial");
-    persistAvatarIcon("bolt");
-    expect(readAvatarIcon()).toBe("bolt");
+describe("patch offsets", () => {
+  it("round-trips valid offsets", () => {
+    persistPatchOffsets({ a: [0.1, -0.2] });
+    expect(readPatchOffsets()).toEqual({ a: [0.1, -0.2] });
+  });
+
+  it("drops malformed entries and bad JSON", () => {
+    window.localStorage.setItem("ocht.patchOffsets", JSON.stringify({ a: [1, 2], b: [1], c: "x", d: [1, null] }));
+    expect(readPatchOffsets()).toEqual({ a: [1, 2] });
+    window.localStorage.setItem("ocht.patchOffsets", "{not json");
+    expect(readPatchOffsets()).toEqual({});
   });
 });

@@ -3,7 +3,7 @@
 import { FormEvent, Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { requestPasswordReset, resetPassword, verifyEmail } from "@/lib/apiClient";
-import { OctagonSpinner } from "./OctagonSpinner";
+import { OchtOrbit } from "./OchtOrbit";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
@@ -47,7 +47,7 @@ export function ForgotPasswordForm() {
       <button type="submit" disabled={submitting}>
         {submitting ? (
           <span className="button-loading">
-            <OctagonSpinner size={18} />
+            <OchtOrbit size={20} tone="inline" />
             Sending...
           </span>
         ) : (
@@ -103,7 +103,7 @@ function ResetPasswordInner() {
       <button type="submit" disabled={submitting || !token}>
         {submitting ? (
           <span className="button-loading">
-            <OctagonSpinner size={18} />
+            <OchtOrbit size={20} tone="inline" />
             Resetting...
           </span>
         ) : (
@@ -158,7 +158,7 @@ function VerifyEmailInner() {
       <button type="button" onClick={handleVerify} disabled={submitting || !token}>
         {submitting ? (
           <span className="button-loading">
-            <OctagonSpinner size={18} />
+            <OchtOrbit size={20} tone="inline" />
             Verifying...
           </span>
         ) : (

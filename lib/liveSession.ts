@@ -96,11 +96,32 @@ export function recordLap(
   };
 }
 
+// Undoing reopens the removed segment, so its clock resumes from when that
+// segment actually began (the removed lap's end minus its duration) rather
+// than restarting at the moment of the undo. Drafts saved before
+// currentSegmentStartedAt existed have no anchor, so they fall back to `now`.
 export function undoLastLap(
   draft: LiveSessionDraft,
   now: string = new Date().toISOString(),
 ): LiveSessionDraft {
-  return { ...draft, segments: draft.segments.slice(0, -1), currentSegmentStartedAt: now };
+  const removed = draft.segments[draft.segments.length - 1];
+
+  if (!removed) {
+    return draft;
+  }
+
+  const removedEndMs = draft.currentSegmentStartedAt
+    ? Date.parse(draft.currentSegmentStartedAt)
+    : Number.NaN;
+  const reopenedStart = Number.isFinite(removedEndMs)
+    ? new Date(removedEndMs - removed.seconds * 1000).toISOString()
+    : now;
+
+  return {
+    ...draft,
+    segments: draft.segments.slice(0, -1),
+    currentSegmentStartedAt: reopenedStart,
+  };
 }
 
 export function isSessionComplete(draft: LiveSessionDraft): boolean {

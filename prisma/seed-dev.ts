@@ -3,33 +3,11 @@
 // accounts get a StravaConnection row; connect Strava with your own account
 // instead so that flow is tested against a real Strava login.
 //
-// Run from the repo root: npx tsx prisma/seed-dev.ts
+// Run from the repo root: npm run db:seed
 //
 // Safe to re-run: it deletes and recreates the fake accounts each time.
 
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
-// `.env` is saved UTF-8 with a BOM, which process.loadEnvFile does not strip
-// (see prisma.config.ts for the same gotcha on the Prisma CLI side).
-function loadEnvFile(path: string) {
-  const envPath = join(process.cwd(), path);
-  if (!existsSync(envPath)) return;
-
-  const raw = readFileSync(envPath, "utf8");
-  const contents = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
-
-  for (const line of contents.split(/\r?\n/)) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$/i);
-    if (!match) continue;
-    const [, key, rawValue] = match;
-    if (process.env[key] !== undefined) continue;
-    process.env[key] = rawValue.trim().replace(/^["']|["']$/g, "");
-  }
-}
-
-loadEnvFile(".env");
-
+import "./loadEnv";
 import { buildAnalysis, formatTime, Level, parseTime } from "../lib/analysis";
 import { hashPassword, normalizeEmail } from "../lib/auth";
 import {

@@ -95,7 +95,10 @@ export function RaceBlueprint({ analysis, fullReportUnlocked }: Props) {
       <div className="race-blueprint race-blueprint--locked">
         <p className="eyebrow">Race blueprint</p>
         <h3>Your personalised split plan <PremiumBadge /></h3>
-        <p>Upgrade to see exact target times for every station and run, calculated from your Strava fitness.</p>
+        <p>Exact target times for every station and run, calculated from your Strava fitness.</p>
+        <a className="btn btn--sm btn--cut premium-unlock-link" href="#report-plan">
+          Unlock with Premium
+        </a>
       </div>
     );
   }

@@ -34,15 +34,16 @@ accounts described in the README's
 ## What To Try
 
 1. Generate a report while signed out.
-2. Confirm it appears under Previous reports and survives a refresh in the same browser.
-3. Create an account from the panel near the top of the app.
+2. Confirm it appears in the race logbook on the Progress tab ("Saved in this
+   browser") and survives a refresh in the same browser.
+3. Create an account with Join in the header, and pick "Build a free report".
 4. Generate another report while signed in.
-5. Confirm Previous reports says it is saved to the account.
+5. Confirm the logbook now says "Saved to your account".
 6. Log out and confirm the app returns to browser-only history.
 7. Log back in and confirm the account report history returns.
 8. Load a saved report and confirm the splits populate the report form.
 9. Delete a saved account report and confirm it disappears.
-10. Grant yourself admin (`npx tsx prisma/set-admin.ts you@example.com`), open
+10. Grant yourself admin (`npm run admin:set -- you@example.com`), open
     `/admin`, search for a user, and confirm the detail view and override
     action work.
 

@@ -1,12 +1,12 @@
-﻿import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+﻿import dynamic from "next/dynamic";
+import type { ResolvedPatch } from "@/lib/avatarPatch";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { toBlob } from "html-to-image";
-import { Analysis, formatTime, tierFor } from "@/lib/analysis";
+import { Analysis, formatTime, type Leak } from "@/lib/analysis";
 import { trackEvent } from "@/lib/analytics";
 import { SavedReport } from "@/lib/reportStorage";
 import { buildPRMap } from "@/lib/prUtils";
-import { PREMIUM_SELF_SERVE_ENABLED } from "@/lib/featureFlags";
-import { calculateRaceReadiness, readinessLabel } from "@/lib/readiness";
+import { buildPlaybook, buildSplitPlan } from "@/lib/playbook";
 import {
   TrainingContext,
   buildRunningDiagnosis,
@@ -22,15 +22,36 @@ import { AthleteArchetypeCard } from "./AthleteArchetypeCard";
 import { FitnessInsights } from "./FitnessInsights";
 import { RaceBlueprint } from "./RaceBlueprint";
 import { CalculationExplainer } from "./CalculationExplainer";
-import { CountUp } from "./CountUp";
 import { Hint } from "./Hint";
-import { OctagonSpinner } from "./OctagonSpinner";
-import { PremiumBadge } from "./PremiumBadge";
-import { RaceFlowMap, RaceStory } from "./RaceVisuals";
+import { PremiumPaywall } from "./PremiumPaywall";
+import {
+  NextRacePlan,
+  PaceDecayCurve,
+  Playbook,
+  StationHangover,
+  StationIndex,
+  TimeBudgetBar,
+} from "./PremiumInsights";
+import { ReadinessProfile, TargetCheck } from "./ReadinessProfile";
 import { RoxzoneCard } from "./RoxzoneCard";
-import { ScoreGauge } from "./ScoreGauge";
-import { ShareArchetypeCard, ShareFinishCard, ShareStoryCard } from "./ShareCards";
+import {
+  POSTER_SIZES,
+  RacePoster,
+  type PosterHeadline,
+  type PosterSize,
+} from "./ShareCards";
 import { TargetSimulator } from "./TargetSimulator";
+import { CollectionPoster, type CollectionHeadline } from "./CollectionPosters";
+import type { Patch, PatchCollection } from "@/lib/patches";
+import type { Chapter } from "@/lib/tain";
+
+// The race charts pull in Recharts; split them out so the workspace's first
+// load doesn't carry the charting library before there is a race to chart.
+const chartPlaceholder = () => <div className="chart-placeholder" aria-hidden="true" />;
+const RaceFlowMap = dynamic(
+  () => import("./RaceVisuals").then((mod) => mod.RaceFlowMap),
+  { loading: chartPlaceholder },
+);
 
 const JUMP_SECTIONS = [
   { id: "report-overview", label: "Overview" },
@@ -38,8 +59,8 @@ const JUMP_SECTIONS = [
   { id: "race-flow-map", label: "Flow" },
   { id: "report-target-path", label: "Target" },
   { id: "report-readiness", label: "Readiness" },
-  { id: "report-strengths", label: "Strengths" },
   { id: "report-leaks", label: "Leaks" },
+  { id: "report-plan", label: "Plan" },
   { id: "report-training", label: "Training" },
 ];
 
@@ -47,36 +68,46 @@ type ReportPanelProps = {
   analysis: Analysis;
   distanceUnit: DistanceUnit;
   athleteName: string;
-  avatarColor: string;
-  avatarIcon: string;
+  avatar: ResolvedPatch;
   hasGeneratedReport: boolean;
   fullReportUnlocked: boolean;
-  canStartCheckout: boolean;
+  /** Signed-out visitors join first, then continue to checkout. */
+  signedIn: boolean;
   billingLoading: boolean;
   showHints: boolean;
   savedReports: SavedReport[];
   onStartCheckout: () => void;
+  onJoinThenUnlock: () => void;
   trainingContext: TrainingContext;
+  /** Every patch the athlete has, for the panel poster. */
+  patchCollection: PatchCollection;
+  /** The patch this report stitched, when it was an official race. */
+  currentPatch: Patch | null;
+  /** The Táin chapter this report sealed, for the chapter poster. */
+  sealedChapter: Chapter | null;
+  sealedChapterIndex: number;
+  chapterRace: string | null;
+  tainEarnedCount: number;
 };
+
+type StudioHeadline = PosterHeadline | CollectionHeadline;
 
 type ReportSectionProps = {
   title: string;
   defaultOpen?: boolean;
-  premium?: boolean;
   children: React.ReactNode;
 };
 
 function ReportSection({
   title,
   defaultOpen = false,
-  premium = false,
   children,
 }: ReportSectionProps) {
   return (
     <details className="report-section" open={defaultOpen}>
       <summary>
         <span>
-          {title} {premium ? <PremiumBadge /> : null}
+          {title}
         </span>
         <strong>View</strong>
       </summary>
@@ -85,88 +116,58 @@ function ReportSection({
   );
 }
 
-function TrainingPriority({ priority }: { priority: string }) {
-  const [focus, ...detailParts] = priority.split(": ");
-  const detail = detailParts.join(": ");
+const POSTER_HEADLINES: { id: StudioHeadline; label: string }[] = [
+  { id: "finish", label: "Finish time" },
+  { id: "gap", label: "Vs target" },
+  { id: "leak", label: "Biggest leak" },
+  { id: "archetype", label: "Archetype" },
+  { id: "pbs", label: "Personal bests" },
+  { id: "patch", label: "New patch" },
+  { id: "panel", label: "Patch panel" },
+  { id: "chapter", label: "Chapter sealed" },
+];
 
-  if (!detail) {
-    return <li>{priority}</li>;
-  }
-
-  return (
-    <li className="training-priority">
-      <strong className="training-priority__focus">{focus}</strong>
-      <span>{detail}</span>
-    </li>
-  );
-}
-
-function describeGoodGap(gapSeconds: number) {
-  if (gapSeconds <= 0) {
-    return "Ahead of benchmark";
-  }
-
-  if (gapSeconds <= 10) {
-    return "Near benchmark";
-  }
-
-  return "Closest benchmark match";
-}
-
-function ReadinessMetric({
-  label,
-  score,
-  detail,
-}: {
-  label: string;
-  score: number;
-  detail: string;
-}) {
-  return (
-    <span>
-      {label}
-      <strong>
-        <CountUp value={score} />
-        <small>/100</small>
-      </strong>
-      <em>{detail}</em>
-    </span>
-  );
-}
-
-const SHARE_TEMPLATES = ["finish", "archetype", "story"] as const;
-const SHARE_LABELS: Record<typeof SHARE_TEMPLATES[number], string> = {
-  finish: "Finish card",
-  archetype: "Archetype",
-  story: "Story card",
+const UNAVAILABLE_REASONS: Partial<Record<StudioHeadline, string>> = {
+  gap: "Add a target time to use this",
+  pbs: "No personal bests in this race",
+  patch: "Mark this as an official race to stitch a patch",
+  panel: "Your panel is empty until you save an official race",
+  chapter: "This race didn't seal a chapter of the Táin",
 };
+const POSTER_SIZE_ORDER: PosterSize[] = ["story", "post", "square"];
 
 export function ReportPanel({
   analysis,
   distanceUnit,
   athleteName,
-  avatarColor,
-  avatarIcon,
+  avatar,
   hasGeneratedReport,
   fullReportUnlocked,
-  canStartCheckout,
+  signedIn,
   billingLoading,
   showHints,
   savedReports,
   onStartCheckout,
+  onJoinThenUnlock,
   trainingContext,
+  patchCollection,
+  currentPatch,
+  sealedChapter,
+  sealedChapterIndex,
+  chapterRace,
+  tainEarnedCount,
 }: ReportPanelProps) {
   const reportCaptureRef = useRef<HTMLElement>(null);
   const jumpNavRef = useRef<HTMLElement>(null);
-  const shareFinishRef = useRef<HTMLDivElement>(null);
-  const shareArchetypeRef = useRef<HTMLDivElement>(null);
-  const shareStoryRef = useRef<HTMLDivElement>(null);
+  const posterRef = useRef<HTMLDivElement>(null);
   const [generatedDate, setGeneratedDate] = useState("");
   const [exportMessage, setExportMessage] = useState("");
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [shareTemplate, setShareTemplate] = useState<"finish" | "archetype" | "story">(
-    "finish",
-  );
+  const [posterHeadline, setPosterHeadline] = useState<StudioHeadline>("finish");
+  const [posterSize, setPosterSize] = useState<PosterSize>("post");
+  // The photo is an in-browser object URL only; it is never uploaded.
+  const [posterPhoto, setPosterPhoto] = useState<{ url: string; name: string } | null>(null);
+  const [posterShow, setPosterShow] = useState({ athlete: true, wave: true, stats: true });
   const [flowModalRequest, setFlowModalRequest] = useState({
     segmentId: "",
     signal: 0,
@@ -175,11 +176,9 @@ export function ReportPanel({
   const visibleLeaks = fullReportUnlocked
     ? analysis.topLeaks
     : analysis.topLeaks.slice(0, 2);
+  const hiddenLeakCount = analysis.topLeaks.length - visibleLeaks.length;
   const primaryLeak = analysis.topLeaks[0];
-  const bestSegment = [...analysis.raceSegments].sort(
-    (a, b) => a.leakSeconds - b.leakSeconds,
-  )[0];
-  const bestStation = [...analysis.stationResults].sort((a, b) => a.gap - b.gap)[0];
+  const leakGainTotal = analysis.topLeaks.reduce((total, leak) => total + leak.recoverableSeconds, 0);
   const prMap = useMemo(
     () => buildPRMap(savedReports, analysis.stationResults.map((sr) => sr.key)),
     [savedReports, analysis.stationResults]
@@ -207,10 +206,11 @@ export function ReportPanel({
     })),
     [analysis.stationResults, prMap, latestDate]
   );
-  const strongSegments = analysis.raceSegments.filter(
-    (segment) => segment.status === "strong",
+  const splitPlan = useMemo(() => buildSplitPlan(analysis), [analysis]);
+  const playbookWeeks = useMemo(
+    () => buildPlaybook(analysis, splitPlan),
+    [analysis, splitPlan],
   );
-  const readiness = calculateRaceReadiness(analysis);
   const runningDiagnosis = buildRunningDiagnosis(analysis, trainingContext);
 
   const averageRunPace = formatPaceForUnit(
@@ -235,12 +235,25 @@ export function ReportPanel({
   const nextAction = primaryLeak
     ? `${primaryLeak.label}: ${primaryLeak.recommendation}`
     : "Generate a complete report to identify the highest-value training focus.";
-  const bestSplitDetail = bestSegment
-    ? `${formatTime(bestSegment.actualSeconds)} actual / ${formatTime(bestSegment.targetSeconds)} target`
-    : "Add splits to identify your most controlled segment.";
-  const biggestLeakDetail = primaryLeak
-    ? `${formatTime(primaryLeak.leakSeconds)} leak / ${formatTime(primaryLeak.recoverableSeconds)} realistic gain`
-    : "Add splits to identify the highest-value leak.";
+  const cockpitStatus =
+    analysis.targetSeconds <= 0
+      ? "Add a target finish to see the gap to close."
+      : analysis.targetGapSeconds > 0
+        ? `${formatTime(analysis.targetGapSeconds)} to find for ${formatTime(analysis.targetSeconds)}. ${analysis.targetDifficultyLabel} target.`
+        : `Ahead of your ${formatTime(analysis.targetSeconds)} target. Protect the pacing that got you here.`;
+  const chipTimeDetail =
+    analysis.targetBasis === "official"
+      ? "official finish"
+      : analysis.targetBasis === "estimated"
+        ? "estimate: splits + 8% Roxzone"
+        : "no Roxzone in this format";
+  // Targets are chip times, so say which finish the gap was measured on.
+  const targetBasisDetail =
+    analysis.targetBasis === "official"
+      ? `vs your official ${formatTime(analysis.chipFinishSeconds)}`
+      : analysis.targetBasis === "estimated"
+        ? `vs ~${formatTime(analysis.chipFinishSeconds)} est. chip time`
+        : "against your entered target";
   const realisticGainDetail =
     analysis.targetGapSeconds > 0
       ? `${Math.round(
@@ -260,13 +273,10 @@ export function ReportPanel({
     }));
   }
 
-  function getPrimaryLeakSegmentId() {
-    if (!primaryLeak) {
-      return bestSegment?.id;
-    }
-
-    if (primaryLeak.type === "station") {
-      return `station-${primaryLeak.id}`;
+  // The flow-map segment a leak lives in: its station, or the run that lost most.
+  function leakSegmentId(leak: Leak) {
+    if (leak.type === "station") {
+      return `station-${leak.id}`;
     }
 
     return [...analysis.raceSegments]
@@ -338,7 +348,7 @@ export function ReportPanel({
       return;
     }
 
-    // Centre the active chip within the nav's own horizontal scroll only â€”
+    // Centre the active chip within the nav's own horizontal scroll only —
     // never call scrollIntoView, which would also scroll the page vertically.
     const navRect = nav.getBoundingClientRect();
     const buttonRect = activeButton.getBoundingClientRect();
@@ -350,20 +360,52 @@ export function ReportPanel({
     nav.scrollBy({ left: delta, behavior: "smooth" });
   }, [activeSection]);
 
-  const activeShareRef =
-    shareTemplate === "finish" ? shareFinishRef :
-    shareTemplate === "story" ? shareStoryRef :
-    shareArchetypeRef;
-  const shareIdx = SHARE_TEMPLATES.indexOf(shareTemplate);
+  const activeShareRef = posterRef;
+  const shareTemplate = `${posterHeadline}-${posterSize}`;
+  const posterPbs = prRows
+    .filter((row) => row.isNew)
+    .map((row) => ({ label: row.label, time: row.time }));
+  const headlineUnavailable = (id: StudioHeadline) =>
+    (id === "gap" && analysis.targetSeconds <= 0) ||
+    (id === "pbs" && posterPbs.length === 0) ||
+    (id === "patch" && !currentPatch) ||
+    (id === "panel" && patchCollection.patches.length === 0) ||
+    (id === "chapter" && (!sealedChapter || !fullReportUnlocked));
+  // Fall back to the finish poster if the chosen headline has no data.
+  const activeHeadline = headlineUnavailable(posterHeadline) ? "finish" : posterHeadline;
+  const collectionHeadline: CollectionHeadline | null =
+    activeHeadline === "patch" || activeHeadline === "panel" || activeHeadline === "chapter"
+      ? activeHeadline
+      : null;
+
+  // Free the previous photo's object URL when it changes or the panel unmounts.
+  useEffect(() => {
+    const url = posterPhoto?.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [posterPhoto]);
+
+  function choosePosterPhoto(file: File | undefined) {
+    if (!file || !file.type.startsWith("image/")) {
+      return;
+    }
+    setPosterPhoto({ url: URL.createObjectURL(file), name: file.name });
+    trackEvent("share_poster_photo_added");
+  }
 
   async function createCardBlob(targetRef: RefObject<HTMLDivElement | null>) {
     if (!targetRef.current) {
       return null;
     }
 
+    // Loaded on demand: only athletes who export a card pay for the library.
+    // The poster renders at real export size, so pixelRatio 1 gives exactly
+    // 1080x1920 / 1080x1350 / 1080x1080.
+    const { toBlob } = await import("html-to-image");
     return toBlob(targetRef.current, {
       cacheBust: true,
-      pixelRatio: 2,
+      pixelRatio: 1,
     });
   }
 
@@ -452,7 +494,7 @@ export function ReportPanel({
   }
 
   return (
-    <aside className="report" aria-live="polite" ref={reportCaptureRef}>
+    <aside className="report" ref={reportCaptureRef}>
       <div className="report__header">
         <div className="section-heading">
           <p className="eyebrow">Math Engine</p>
@@ -478,45 +520,33 @@ export function ReportPanel({
         </div>
       </div>
       <p className="report__date">
-        {generatedDate ? `Generated ${generatedDate} - Ocht` : "Ocht"}
+        {generatedDate ? `Generated ${generatedDate} · Ocht` : "Ocht"}
       </p>
       <section id="report-overview" className="race-cockpit" aria-label="Race overview">
         <div className="race-cockpit__hero">
           <span>{hasGeneratedReport ? "Race cockpit" : "Live cockpit"}</span>
           <strong>{formatTime(analysis.finishSeconds)}</strong>
-          <p>{analysis.targetPlanSummary}</p>
+          <p>{cockpitStatus}</p>
         </div>
         <div className="race-cockpit__stats">
           <div className="race-cockpit__stat">
             <span>Time to find</span>
             <strong>{timeToFind}</strong>
-            <small>against your entered target</small>
+            <small
+              title={
+                analysis.targetBasis === "estimated"
+                  ? "Your splits plus a typical 8% Roxzone. Add your official finish for the exact gap."
+                  : undefined
+              }
+            >
+              {targetBasisDetail}
+            </small>
           </div>
           <div className="race-cockpit__stat">
             <span>Realistic gain</span>
             <strong>{formatTime(analysis.recoverableSeconds)}</strong>
             <small>{realisticGainDetail}</small>
           </div>
-          <button
-            className="race-cockpit__stat race-cockpit__stat--button"
-            type="button"
-            onClick={() => openRaceFlowSegment(getPrimaryLeakSegmentId())}
-          >
-            <span>Biggest leak</span>
-            <strong>{primaryLeak?.label ?? "Not clear"}</strong>
-            <small>{biggestLeakDetail}</small>
-            <em>Click for more info</em>
-          </button>
-          <button
-            className="race-cockpit__stat race-cockpit__stat--button"
-            type="button"
-            onClick={() => openRaceFlowSegment(bestSegment?.id)}
-          >
-            <span>Most controlled split</span>
-            <strong>{bestSegment?.label ?? "Not clear"}</strong>
-            <small>{bestSplitDetail}</small>
-            <em>Click for more info</em>
-          </button>
         </div>
         <div className="race-cockpit__action">
           <span>Next action</span>
@@ -554,12 +584,15 @@ export function ReportPanel({
 
       <div id="report-profile" className="report-scroll-anchor">
         <div className="archetype-hero">
-          <AthleteArchetypeCard analysis={analysis} />
+          {/* The report's readiness radar is the single place for profile
+              scores, so the archetype card links there instead of repeating
+              its own (differently calculated) bars. */}
+          <AthleteArchetypeCard analysis={analysis} profileHref="#report-readiness" />
           <button
             type="button"
             className="archetype-hero__share"
             onClick={() => {
-              setShareTemplate("archetype");
+              setPosterHeadline("archetype");
               setShareModalOpen(true);
               trackEvent("share_options_opened");
             }}
@@ -585,6 +618,7 @@ export function ReportPanel({
             distanceUnit={distanceUnit}
             openSegmentId={flowModalRequest.segmentId}
             openSignal={flowModalRequest.signal}
+            autoReplay={hasGeneratedReport}
           />
         </ReportSection>
       </div>
@@ -604,172 +638,168 @@ export function ReportPanel({
           </strong>
         </div>
         <div>
-          <span>
-            <Hint enabled={showHints} hint="targetGap" term="Time to find" />
-          </span>
-          <strong>{formatTime(analysis.targetGapSeconds)}</strong>
+          <span>Chip time</span>
+          <strong>{formatTime(analysis.chipFinishSeconds)}</strong>
+          <small>{chipTimeDetail}</small>
         </div>
       </div>
 
+      <TimeBudgetBar analysis={analysis} />
+
       <div id="report-target-path" className="report-scroll-anchor">
-        <ReportSection title="Target path" defaultOpen>
-        <div className="target-plan">
-          <div className="target-plan__header">
-            <div>
-              <p className="eyebrow">Target path</p>
-              <h3>{analysis.targetDifficultyLabel}</h3>
-            </div>
-            <strong>
-              {analysis.requiredGainPercent > 0
-                ? `${Math.round(analysis.requiredGainPercent * 1000) / 10}% gain`
-                : "No gap"}
-            </strong>
+        <ReportSection title="Target" defaultOpen>
+          <div className="target-plan">
+            {analysis.targetSeconds > 0 ? (
+              <>
+                <div className="target-plan__header">
+                  <div>
+                    <h3>{analysis.targetDifficultyLabel}</h3>
+                    <p className="target-plan__basis">
+                      {formatTime(analysis.targetSeconds)} target ·{" "}
+                      <Hint enabled={showHints} hint="targetGap" term={targetBasisDetail} />
+                    </p>
+                  </div>
+                  <strong>
+                    {analysis.targetGapSeconds > 0
+                      ? `${formatTime(analysis.targetGapSeconds)} to find`
+                      : "On target"}
+                  </strong>
+                </div>
+                <TargetCheck analysis={analysis} />
+                {analysis.targetGapSeconds > 0 ? (
+                  <div className="target-plan__grid">
+                    <div>
+                      <span>Run target</span>
+                      <strong>{formatTime(analysis.targetRunAverageSeconds)}</strong>
+                      <small>average run, was {formatTime(analysis.averageRunSeconds)}</small>
+                    </div>
+                    <div>
+                      <span>Station target</span>
+                      <strong>{formatTime(analysis.targetStationAverageSeconds)}</strong>
+                      <small>
+                        average station, was{" "}
+                        {formatTime(
+                          analysis.totalStationSeconds /
+                            Math.max(1, analysis.stationResults.filter((station) => station.seconds > 0).length),
+                        )}
+                      </small>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <p className="target-plan__empty">
+                Add a target finish time to see the gap and whether your top leaks can close it.
+              </p>
+            )}
           </div>
-          <p>{analysis.targetPlanSummary}</p>
-          <div className="target-plan__grid">
-            <div>
-              <span>Run-only route</span>
-              <strong>{formatTime(analysis.requiredGainPerRunSeconds)}</strong>
-              <small>needed from each run</small>
-            </div>
-            <div>
-              <span>Station-only route</span>
-              <strong>{formatTime(analysis.requiredGainPerStationSeconds)}</strong>
-              <small>needed from each station</small>
-            </div>
-            <div>
-              <span>Balanced run target</span>
-              <strong>{formatTime(analysis.targetRunAverageSeconds)}</strong>
-              <small>average run split</small>
-            </div>
-            <div>
-              <span>Balanced station target</span>
-              <strong>{formatTime(analysis.targetStationAverageSeconds)}</strong>
-              <small>average station split</small>
-            </div>
-          </div>
-        </div>
         </ReportSection>
       </div>
 
       <div id="report-readiness" className="report-scroll-anchor">
         <ReportSection title="Readiness" defaultOpen>
-          <div className="readiness-card">
-            <div className="readiness-card__score">
-              <ScoreGauge
-                score={readiness.overall}
-                label={readinessLabel(readiness.overall)}
-              />
-            </div>
-            <div className="readiness-card__body">
-              <h3>
-                What your{" "}
-                <Hint enabled={showHints} hint="readiness" term="readiness score" />{" "}
-                means
-              </h3>
-              <p>
-                A single 0-100 read on how race-ready this profile looks. It blends
-                run pacing control, station times vs the benchmark, late-race
-                durability and how realistic your target is. Each metric below is
-                also out of 100; higher is closer to race-ready.
-              </p>
-              <div className="readiness-card__grid">
-                <ReadinessMetric
-                  label="Run control"
-                  score={readiness.runControl}
-                  detail="split variation"
-                />
-                <ReadinessMetric
-                  label="Station control"
-                  score={readiness.stationControl}
-                  detail="benchmark gap"
-                />
-                <ReadinessMetric
-                  label="Durability"
-                  score={readiness.durability}
-                  detail="late-race fade"
-                />
-                <ReadinessMetric
-                  label="Target realism"
-                  score={readiness.targetRealism}
-                  detail="required gain"
-                />
-                <ReadinessMetric
-                  label="Execution base"
-                  score={readiness.executionBase}
-                  detail="protected splits"
-                />
-              </div>
-            </div>
-          </div>
+          <ReadinessProfile analysis={analysis} showHints={showHints} />
         </ReportSection>
       </div>
 
       <FitnessInsights fullReportUnlocked={fullReportUnlocked} />
 
-      <div id="report-strengths" className="report-scroll-anchor">
-        <ReportSection title="Strengths" defaultOpen>
-        <div className="positive-grid">
-          <article>
-            <span>Best controlled split</span>
-            <h4>{bestSegment?.label ?? "Not clear"}</h4>
-            <strong>{formatTime(bestSegment?.leakSeconds ?? 0)} from target</strong>
-            <p>
-              This is the split rhythm to protect and reuse around harder race
-              sections.
-            </p>
-          </article>
-          <article>
-            <span>Strongest station</span>
-            <h4>{bestStation?.label ?? "Not clear"}</h4>
-            <strong>{describeGoodGap(bestStation?.gap ?? 0)}</strong>
-            <p>
-              {bestStation
-                ? `${formatTime(bestStation.seconds)} against the ${analysis.levelLabel} station benchmark.`
-                : "Add station splits to show your strongest benchmark match."}
-            </p>
-          </article>
-          <article>
-            <span>Reliable segments</span>
-            <h4>
-              {strongSegments.length}/{analysis.raceSegments.length}
-            </h4>
-            <strong>strong or protected</strong>
-            <p>
-              These sections are not the main limiter, so they should be
-              maintained while training the bigger gaps.
-            </p>
-          </article>
-          <article>
-            <span>Run control</span>
-            <h4>{formatTime(analysis.runVolatilitySeconds)}</h4>
-            <strong>split variation</strong>
-            <p>
-              Lower variation means the run profile is easier to trust when
-              setting future targets.
-            </p>
-          </article>
-        </div>
-        </ReportSection>
-      </div>
-
       <div id="report-leaks" className="report-scroll-anchor">
         <h3>
           Main <Hint enabled={showHints} hint="timeLeak" term="time leaks" />
+          {analysis.recoverableSeconds > 0 ? (
+            <small className="leak-list__total">
+              {formatTime(analysis.recoverableSeconds)} realistic gain
+            </small>
+          ) : null}
         </h3>
         <div className="leak-list">
-          {visibleLeaks.map((leak, index) => (
-            <article className="leak-card" key={leak.id}>
-              <div>
-                <span>#{index + 1}</span>
-                <h4>{leak.label}</h4>
-                <p>{leak.detail}</p>
-              </div>
-              <strong>{formatTime(leak.recoverableSeconds)}</strong>
-            </article>
-          ))}
+          {visibleLeaks.map((leak, index) => {
+            const share = leakGainTotal > 0 ? leak.recoverableSeconds / leakGainTotal : 0;
+            return (
+              <button
+                className="leak-card"
+                type="button"
+                key={leak.id}
+                onClick={() => openRaceFlowSegment(leakSegmentId(leak))}
+                aria-label={`${leak.label}: ${formatTime(leak.recoverableSeconds)} realistic gain, ${Math.round(share * 100)}% of the total. Show in race flow.`}
+              >
+                <div>
+                  <span>#{index + 1}</span>
+                  <h4>{leak.label}</h4>
+                  <p>{leak.detail}</p>
+                </div>
+                <strong>{formatTime(leak.recoverableSeconds)}</strong>
+                <span className="leak-card__share" aria-hidden="true">
+                  <span style={{ width: `${share * 100}%` }} />
+                </span>
+                <small className="leak-card__share-label">
+                  {Math.round(share * 100)}% of your realistic gain
+                </small>
+              </button>
+            );
+          })}
+          {visibleLeaks.length === 0 ? (
+            <p className="leak-list__empty">No clear leaks in this race. Every split held close to its target.</p>
+          ) : null}
+          {hiddenLeakCount > 0 ? (
+            <a className="leak-list__more" href="#report-plan" onClick={(event) => {
+              event.preventDefault();
+              scrollToReportSection("report-plan");
+            }}>
+              <span>
+                <strong>
+                  {hiddenLeakCount === 1 ? "1 more leak is" : `${hiddenLeakCount} more leaks are`} ranked in the full report
+                </strong>
+                Each with the session that wins the time back
+              </span>
+              <span className="leak-list__more-cta">See them</span>
+            </a>
+          ) : null}
         </div>
       </div>
+
+      {fullReportUnlocked ? (
+        <div id="report-plan" className="report-scroll-anchor">
+          <ReportSection title="Next-race plan" defaultOpen>
+            <NextRacePlan analysis={analysis} plan={splitPlan} />
+          </ReportSection>
+
+          <ReportSection title="Target simulator" defaultOpen>
+            <TargetSimulator key={analysis.finishSeconds} stations={stationSliders} />
+          </ReportSection>
+
+          <ReportSection title="Pace decay" defaultOpen>
+            <PaceDecayCurve analysis={analysis} />
+          </ReportSection>
+
+          <ReportSection title="Station hangover" defaultOpen>
+            <StationHangover analysis={analysis} />
+          </ReportSection>
+
+          <ReportSection title="Station index" defaultOpen>
+            <StationIndex analysis={analysis} />
+          </ReportSection>
+
+          <ReportSection title="Four-week playbook" defaultOpen>
+            <Playbook weeks={playbookWeeks} />
+          </ReportSection>
+
+          <ReportSection title="Calculation breakdown">
+            <CalculationExplainer analysis={analysis} distanceUnit={distanceUnit} />
+          </ReportSection>
+        </div>
+      ) : (
+        <PremiumPaywall
+          id="report-plan"
+          signedIn={signedIn}
+          athleteName={athleteName}
+          raceCount={patchCollection.patches.length}
+          billingLoading={billingLoading}
+          onStartTrial={onStartCheckout}
+          onJoinThenUnlock={onJoinThenUnlock}
+        />
+      )}
 
       <div id="report-training" className="report-scroll-anchor">
         <ReportSection title="Training diagnosis" defaultOpen>
@@ -832,99 +862,9 @@ export function ReportPanel({
 
         <RaceBlueprint analysis={analysis} fullReportUnlocked={fullReportUnlocked} />
 
-      {!fullReportUnlocked ? (
-        <div className="paywall">
-          <div>
-            <p className="eyebrow">Full report</p>
-            <h3>
-              Unlock Ocht premium <PremiumBadge />
-            </h3>
-            <p>
-              Ocht premium includes the full leak list, four-week focus,
-              heatmap, race story, report poster, target simulator, print view,
-              and calculation breakdown.
-            </p>
-            <ul className="paywall__features">
-              <li>Target simulator, four-week plan and full leak list</li>
-              <li>Detailed race flow map and calculation breakdown</li>
-              <li>Share images, print view and coach summary</li>
-            </ul>
-          </div>
-          {PREMIUM_SELF_SERVE_ENABLED ? (
-            <button
-              className="btn btn--primary btn--cut"
-              type="button"
-              onClick={onStartCheckout}
-              disabled={!canStartCheckout || billingLoading}
-              data-analytics-source="paywall"
-            >
-              {billingLoading ? (
-                <span className="button-loading">
-                  <OctagonSpinner size={18} />
-                  Opening checkout...
-                </span>
-              ) : canStartCheckout ? (
-                "Unlock full report"
-              ) : (
-                "Sign in to unlock"
-              )}
-            </button>
-          ) : (
-            <p className="paywall__beta-note">
-              <PremiumBadge label="Beta testers only" /> Beta testers only —
-              email{" "}
-              <a href="mailto:support@ocht.app">support@ocht.app</a> for early
-              access.
-            </p>
-          )}
-        </div>
-      ) : (
-        <>
-          <p className="helper-text" aria-live="polite">
-            {exportMessage ||
-              "Export includes the full leak list, training plan, target and station ranking."}
-          </p>
-
-          <ReportSection title="Target simulator" defaultOpen premium>
-            <TargetSimulator key={analysis.finishSeconds} stations={stationSliders} />
-          </ReportSection>
-
-          <ReportSection title="Training priorities" defaultOpen premium>
-            <ol>
-              {analysis.priorities.map((priority) => (
-                <TrainingPriority key={priority} priority={priority} />
-              ))}
-            </ol>
-          </ReportSection>
-
-          <ReportSection title="Four-week focus" premium>
-            <div className="training-plan">
-              {analysis.trainingPlan.map((week) => (
-                <article className="training-week" key={week.week}>
-                  <div className="training-week__header">
-                    <span>Week {week.week}</span>
-                    <h4>{week.focus}</h4>
-                  </div>
-                  <ul>
-                    {week.sessions.map((session) => (
-                      <li key={session}>{session}</li>
-                    ))}
-                  </ul>
-                  <p>{week.target}</p>
-                </article>
-              ))}
-            </div>
-          </ReportSection>
-
-          <ReportSection title="Race story" premium>
-            <RaceStory analysis={analysis} />
-          </ReportSection>
-
-          <ReportSection title="Calculation breakdown" premium>
-            <CalculationExplainer analysis={analysis} distanceUnit={distanceUnit} />
-          </ReportSection>
-        </>
-      )}
+      {exportMessage ? (
+        <p className="helper-text" aria-live="polite">{exportMessage}</p>
+      ) : null}
       </div>
       {shareModalOpen ? createPortal(
         <div
@@ -957,82 +897,173 @@ export function ReportPanel({
               </button>
             </header>
 
-            <div className="share-studio__carousel">
-              <button
-                className="share-studio__arrow"
-                type="button"
-                onClick={() => setShareTemplate(SHARE_TEMPLATES[(shareIdx + 2) % 3])}
-                aria-label="Previous card"
-              >
-                ‹
-              </button>
-              <div className="share-studio__carousel-viewport">
+            <div className="poster-studio">
+              <div className="poster-studio__stage">
                 <div
-                  className="share-studio__carousel-track"
-                  style={{ transform: `translateX(-${(shareIdx * 100) / 3}%)` }}
+                  className={`poster-studio__frame poster-studio__frame--${posterSize}`}
+                  style={{ aspectRatio: `1080 / ${POSTER_SIZES[posterSize].height}` }}
                 >
-                  <div className="share-studio__carousel-slide">
-                    <div className="share-studio__frame">
-                      <div className="share-studio__scale">
-                        <ShareFinishCard
-                          analysis={analysis}
-                          generatedDate={generatedDate}
-                          athleteName={athleteName}
-                          avatarColor={avatarColor}
-                          avatarIcon={avatarIcon}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="share-studio__carousel-slide">
-                    <div className="share-studio__frame">
-                      <div className="share-studio__scale">
-                        <ShareArchetypeCard
-                          analysis={analysis}
-                          generatedDate={generatedDate}
-                          athleteName={athleteName}
-                          avatarColor={avatarColor}
-                          avatarIcon={avatarIcon}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="share-studio__carousel-slide">
-                    <div className="share-studio__frame">
-                      <div className="share-studio__scale">
-                        <ShareStoryCard
-                          score={readiness.overall}
-                          tierLabel={tierFor(readiness.overall).label}
-                          athleteName={athleteName}
-                          eventDate={generatedDate}
-                          prRows={prRows}
-                        />
-                      </div>
-                    </div>
+                  <div
+                    className="poster-studio__scale"
+                    style={{ height: POSTER_SIZES[posterSize].height }}
+                  >
+                    {collectionHeadline ? (
+                      <CollectionPoster
+                        headline={collectionHeadline}
+                        size={posterSize}
+                        patch={currentPatch}
+                        collection={patchCollection}
+                        chapter={sealedChapter}
+                        chapterIndex={sealedChapterIndex}
+                        chapterRace={chapterRace}
+                        tainEarnedCount={tainEarnedCount}
+                        athleteName={athleteName}
+                        avatar={avatar}
+                        showAthlete={posterShow.athlete}
+                      />
+                    ) : (
+                      <RacePoster
+                        analysis={analysis}
+                        headline={activeHeadline as PosterHeadline}
+                        size={posterSize}
+                        generatedDate={generatedDate}
+                        athleteName={athleteName}
+                        avatar={avatar}
+                        photoUrl={posterPhoto?.url}
+                        showAthlete={posterShow.athlete}
+                        showWave={posterShow.wave}
+                        showStats={posterShow.stats}
+                        pbs={posterPbs}
+                      />
+                    )}
                   </div>
                 </div>
               </div>
-              <button
-                className="share-studio__arrow"
-                type="button"
-                onClick={() => setShareTemplate(SHARE_TEMPLATES[(shareIdx + 1) % 3])}
-                aria-label="Next card"
-              >
-                ›
-              </button>
-            </div>
-            <div className="share-studio__carousel-footer">
-              <span className="share-studio__card-label">{SHARE_LABELS[shareTemplate]}</span>
-              <div className="share-studio__dots">
-                {SHARE_TEMPLATES.map((t, i) => (
-                  <button
-                    key={t}
-                    type="button"
-                    className={`share-studio__dot${i === shareIdx ? " share-studio__dot--active" : ""}`}
-                    onClick={() => setShareTemplate(t)}
-                    aria-label={SHARE_LABELS[t]}
-                  />
-                ))}
+
+              <div className="poster-studio__controls">
+                <div className="poster-studio__group">
+                  <span className="poster-studio__label" id="poster-lead-label">
+                    Lead with
+                  </span>
+                  <div
+                    className="poster-studio__options"
+                    role="radiogroup"
+                    aria-labelledby="poster-lead-label"
+                  >
+                    {POSTER_HEADLINES.map((option) => {
+                      const unavailable = headlineUnavailable(option.id);
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={activeHeadline === option.id}
+                          className="poster-studio__option"
+                          disabled={unavailable}
+                          title={
+                            unavailable
+                              ? option.id === "chapter" && sealedChapter && !fullReportUnlocked
+                                ? "The Táin is part of Premium"
+                                : UNAVAILABLE_REASONS[option.id]
+                              : undefined
+                          }
+                          onClick={() => setPosterHeadline(option.id)}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="poster-studio__group">
+                  <span className="poster-studio__label" id="poster-size-label">
+                    Size
+                  </span>
+                  <div
+                    className="poster-studio__sizes"
+                    role="radiogroup"
+                    aria-labelledby="poster-size-label"
+                  >
+                    {POSTER_SIZE_ORDER.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        role="radio"
+                        aria-checked={posterSize === size}
+                        className={`poster-studio__size poster-studio__size--${size}`}
+                        onClick={() => setPosterSize(size)}
+                      >
+                        <i aria-hidden="true" />
+                        <b>{POSTER_SIZES[size].label}</b>
+                        <small>1080×{POSTER_SIZES[size].height}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {collectionHeadline ? null : (
+                <div className="poster-studio__group">
+                  <span className="poster-studio__label">Background photo</span>
+                  {posterPhoto ? (
+                    <div className="poster-studio__thumb">
+                      <img src={posterPhoto.url} alt="" />
+                      <span>{posterPhoto.name}</span>
+                      <button
+                        type="button"
+                        className="poster-studio__remove"
+                        onClick={() => setPosterPhoto(null)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <label
+                      className="poster-studio__drop"
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        choosePosterPhoto(event.dataTransfer.files[0]);
+                      }}
+                    >
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(event) => choosePosterPhoto(event.target.files?.[0])}
+                      />
+                      <b>Add a race photo</b>
+                      <span>Stays on your device. Never uploaded.</span>
+                    </label>
+                  )}
+                </div>
+                )}
+
+                <div className="poster-studio__group">
+                  <span className="poster-studio__label">On the poster</span>
+                  {(
+                    [
+                      ["athlete", "Your name and avatar"],
+                      ["wave", "Race waveform"],
+                      ["stats", "Stat strip"],
+                    ] as const
+                  )
+                    .filter(([key]) => !collectionHeadline || key === "athlete")
+                    .map(([key, label]) => (
+                    <div className="poster-studio__toggle" key={key}>
+                      <span id={`poster-toggle-${key}`}>{label}</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={posterShow[key]}
+                        aria-labelledby={`poster-toggle-${key}`}
+                        className="poster-studio__switch"
+                        onClick={() =>
+                          setPosterShow((current) => ({ ...current, [key]: !current[key] }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1101,34 +1132,40 @@ export function ReportPanel({
         </div>,
         document.body,
       ) : null}
-      {fullReportUnlocked ? (
-        <div className="share-capture" aria-hidden="true">
-          <ShareFinishCard
-            analysis={analysis}
-            generatedDate={generatedDate}
-            athleteName={athleteName}
-            avatarColor={avatarColor}
-            avatarIcon={avatarIcon}
-            captureRef={shareFinishRef}
-          />
-          <ShareArchetypeCard
-            analysis={analysis}
-            generatedDate={generatedDate}
-            athleteName={athleteName}
-            avatarColor={avatarColor}
-            avatarIcon={avatarIcon}
-            captureRef={shareArchetypeRef}
-          />
-          <ShareStoryCard
-            score={readiness.overall}
-            tierLabel={tierFor(readiness.overall).label}
-            athleteName={athleteName}
-            eventDate={generatedDate}
-            prRows={prRows}
-            captureRef={shareStoryRef}
-          />
+      {/* Sharing is free: the hidden poster the share buttons export always renders. */}
+      <div className="share-capture" aria-hidden="true">
+          {collectionHeadline ? (
+            <CollectionPoster
+              headline={collectionHeadline}
+              size={posterSize}
+              patch={currentPatch}
+              collection={patchCollection}
+              chapter={sealedChapter}
+              chapterIndex={sealedChapterIndex}
+              chapterRace={chapterRace}
+              tainEarnedCount={tainEarnedCount}
+              athleteName={athleteName}
+              avatar={avatar}
+              showAthlete={posterShow.athlete}
+              captureRef={posterRef}
+            />
+          ) : (
+            <RacePoster
+              analysis={analysis}
+              headline={activeHeadline as PosterHeadline}
+              size={posterSize}
+              generatedDate={generatedDate}
+              athleteName={athleteName}
+              avatar={avatar}
+              photoUrl={posterPhoto?.url}
+              showAthlete={posterShow.athlete}
+              showWave={posterShow.wave}
+              showStats={posterShow.stats}
+              pbs={posterPbs}
+              captureRef={posterRef}
+            />
+          )}
         </div>
-      ) : null}
     </aside>
   );
 }

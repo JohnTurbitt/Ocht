@@ -1,9 +1,40 @@
 import { describe, expect, it } from "vitest";
+import type Stripe from "stripe";
 import {
+  checkoutReturnUrls,
   effectiveSubscription,
   subscriptionStatusFromStripe,
   subscriptionStatusFromStripeSubscriptions,
+  trialDaysForCustomer,
 } from "./billing";
+
+describe("trialDaysForCustomer", () => {
+  const sub = (status: Stripe.Subscription.Status) => ({ status }) as Stripe.Subscription;
+
+  it("gives a first-time subscriber the 7 day trial", () => {
+    expect(trialDaysForCustomer([])).toBe(7);
+  });
+
+  it("gives no second trial to anyone who has subscribed before", () => {
+    expect(trialDaysForCustomer([sub("canceled")])).toBeUndefined();
+    expect(trialDaysForCustomer([sub("incomplete_expired")])).toBeUndefined();
+  });
+});
+
+describe("checkoutReturnUrls", () => {
+  it("returns straight to the app, not the marketing page", () => {
+    expect(checkoutReturnUrls("https://ocht.app", "/")).toEqual({
+      success_url: "https://ocht.app/app?checkout=success",
+      cancel_url: "https://ocht.app/app?checkout=cancelled",
+    });
+  });
+
+  it("carries a return path and tolerates a trailing slash", () => {
+    expect(checkoutReturnUrls("https://ocht.app/", "/settings").success_url).toBe(
+      "https://ocht.app/app?checkout=success&return_to=%2Fsettings",
+    );
+  });
+});
 
 describe("subscriptionStatusFromStripe", () => {
   it("maps paid Stripe statuses to active access", () => {
