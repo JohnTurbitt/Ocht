@@ -12,9 +12,9 @@ export function shortEventName(event: UpcomingEvent) {
 }
 
 /** Upcoming races soonest first, and the two most recent ones that have run. */
-export function splitEvents() {
+export function splitEvents(events: UpcomingEvent[] = upcomingEvents) {
   const today = new Date().toISOString().slice(0, 10);
-  const byDate = [...upcomingEvents].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const byDate = [...events].sort((a, b) => a.startDate.localeCompare(b.startDate));
   return {
     upcoming: byDate.filter((event) => event.startDate >= today).slice(0, 6),
     recent: byDate.filter((event) => event.startDate < today).slice(-2).reverse(),
@@ -59,8 +59,8 @@ function RaceRow({ event, past }: { event: UpcomingEvent; past: boolean }) {
   );
 }
 
-export function EventsList() {
-  const { upcoming, recent } = splitEvents();
+export function EventsList({ events = upcomingEvents }: { events?: UpcomingEvent[] }) {
+  const { upcoming, recent } = splitEvents(events);
 
   return (
     <>

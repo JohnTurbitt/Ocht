@@ -14,6 +14,9 @@ import {
   sessionCookieName,
 } from "@/lib/session";
 
+// bcrypt hash of a random string, used only to equalise login timing.
+const dummyPasswordHash = "$2b$12$KIFpf3F8Z5saqV6OFAXMjemoGhad63J.a96lJuv1sjOXk1Sl8FVeW";
+
 export async function POST(request: NextRequest) {
   const guardResponse = await guardBrowserMutation(request, {
     key: "auth-login",
@@ -36,10 +39,14 @@ export async function POST(request: NextRequest) {
       where: { email: normalizeEmail(validation.value.email) },
     });
 
-    if (
-      !user ||
-      !(await verifyPassword(validation.value.password, user.passwordHash))
-    ) {
+    // Always run one bcrypt compare so response time doesn't reveal whether
+    // the email has an account.
+    const passwordOk = await verifyPassword(
+      validation.value.password,
+      user?.passwordHash ?? dummyPasswordHash,
+    );
+
+    if (!user || !passwordOk) {
       return NextResponse.json(
         { errors: ["Email or password is incorrect."] },
         { status: 401 },

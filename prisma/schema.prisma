@@ -177,3 +177,21 @@ model StravaProfile {
 
   @@index([userId])
 }
+
+// Races an admin adds from /admin, shown alongside the built-in list in
+// lib/upcomingEvents.ts.
+model RaceListing {
+  id        String   @id @default(cuid())
+  series    String
+  name      String
+  location  String
+  country   String
+  startDate String
+  endDate   String?
+  status    String
+  url       String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([startDate])
+}

@@ -30,6 +30,7 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(url.toString(), 302);
   response.cookies.set("strava_oauth_state", state, {
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
     maxAge: 5 * 60,
     path: "/",
     sameSite: "lax",

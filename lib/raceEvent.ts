@@ -1,5 +1,5 @@
 import type { RaceFormat } from "./raceFormats";
-import { upcomingEvents } from "./upcomingEvents";
+import { upcomingEvents, type UpcomingEvent } from "./upcomingEvents";
 
 // An official race: a saved report the athlete has tied to a real HYROX or
 // TRYKA event. Only these earn patches. Custom formats can't be official.
@@ -115,9 +115,12 @@ export function draftFromRaceEvent(event: RaceEvent | undefined): RaceEventDraft
 }
 
 /** Event names from Ocht's events list, for the form's suggestions. */
-export function suggestedEventNames(series: RaceSeries | null): string[] {
+export function suggestedEventNames(
+  series: RaceSeries | null,
+  events: UpcomingEvent[] = upcomingEvents,
+): string[] {
   if (!series) return [];
-  const names = upcomingEvents
+  const names = events
     .filter((event) => event.series === series)
     .map((event) => cleanName(event.name, series));
   return [...new Set(names)];
