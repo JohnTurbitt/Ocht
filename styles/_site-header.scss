@@ -495,6 +495,19 @@
   .report-jump-nav {
     top: var(--site-header-h);
   }
+
+  // Same sheet as the race calendar: pinned under the header, full width.
+  // Overrides the old in-flow rule in _responsive.scss, which sat the menu
+  // inside the header row and pushed most of it off the right edge.
+  .site-header .auth-panel__account-menu {
+    position: fixed;
+    top: calc(var(--site-header-h) + env(safe-area-inset-top, 0px) + 8px);
+    right: 12px;
+    left: 12px;
+    width: auto;
+    margin-top: 0;
+    max-height: calc(100dvh - var(--site-header-h) - var(--tabbar-h, 66px) - 40px);
+  }
 }
 
 @media (pointer: coarse) {
