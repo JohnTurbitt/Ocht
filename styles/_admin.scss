@@ -257,3 +257,256 @@
   color: var(--red);
   font-size: 0.86rem;
 }
+
+/* ── Tabs ── */
+
+.admin-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.admin-tab {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-tab:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.admin-tab.is-active {
+  border-color: var(--line);
+  background: var(--field);
+  color: var(--ink);
+}
+
+.admin-tab:focus-visible,
+.admin-back:focus-visible,
+.admin-result:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.admin-main {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 5vw, 60px);
+}
+
+.admin-detail-pane {
+  min-width: 0;
+}
+
+/* Only shown on narrow screens, where results and detail stack. */
+.admin-back {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ── Races ── */
+
+.admin-races {
+  display: grid;
+  gap: 16px;
+}
+
+.admin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.admin-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-field > span {
+  font-family: var(--font-mono), var(--font-body), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.admin-field--wide {
+  grid-column: 1 / -1;
+}
+
+.admin-field input,
+.admin-field select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  /* 16px stops iOS zooming into the field on focus. */
+  font-size: 1rem;
+}
+
+.admin-field input:focus,
+.admin-field select:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.admin-race-preview,
+.admin-notice {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.admin-race-preview strong,
+.admin-notice {
+  color: var(--ink);
+}
+
+.admin-error p + p {
+  margin-top: 4px;
+}
+
+.admin-race-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-race {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-race:last-child {
+  border-bottom: none;
+}
+
+.admin-race__main {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.admin-race__main strong {
+  font-size: 0.92rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.admin-race__main small {
+  grid-column: 2;
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* ── Phones and small tablets ── */
+
+@media (max-width: 760px) {
+  .admin-topbar {
+    height: auto;
+    min-height: 56px;
+    padding: 8px 16px;
+    justify-content: space-between;
+  }
+
+  .admin-layout {
+    grid-template-columns: 1fr;
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .admin-sidebar {
+    position: static;
+  }
+
+  .admin-search-input {
+    font-size: 1rem;
+  }
+
+  /* One pane at a time: results, or the chosen user with a way back. */
+  .admin-layout:not(.has-selection) .admin-detail-pane {
+    display: none;
+  }
+
+  .admin-layout.has-selection .admin-sidebar {
+    display: none;
+  }
+
+  .admin-back {
+    display: inline-flex;
+  }
+
+  .admin-main {
+    padding: 16px;
+  }
+
+  .admin-card {
+    padding: 14px 16px;
+  }
+
+  .admin-row {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .admin-row > :last-child {
+    overflow-wrap: anywhere;
+  }
+
+  .admin-result {
+    min-height: 48px;
+  }
+
+  .admin-result__email,
+  .admin-detail__meta {
+    overflow-wrap: anywhere;
+  }
+
+  .admin-actions .btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  .admin-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-race {
+    flex-wrap: wrap;
+  }
+
+  .admin-race .btn {
+    margin-left: auto;
+  }
+}

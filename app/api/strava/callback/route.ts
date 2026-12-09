@@ -27,6 +27,10 @@ export async function GET(request: NextRequest) {
     return res;
   };
 
+  if (!code) {
+    return clearState(NextResponse.redirect(`${appUrl}/?strava=error`, 302));
+  }
+
   if (!scope.includes("activity:read_all")) {
     return clearState(NextResponse.redirect(`${appUrl}/?strava=insufficient_scope`, 302));
   }

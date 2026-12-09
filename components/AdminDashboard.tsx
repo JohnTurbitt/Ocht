@@ -2,7 +2,10 @@
 
 import { FormEvent, useState } from "react";
 import { AdminUserSummary, searchAdminUsers } from "@/lib/adminApiClient";
+import { AdminRaces } from "@/components/AdminRaces";
 import { AdminUserDetail } from "@/components/AdminUserDetail";
+
+type AdminTab = "users" | "races";
 
 export function AdminDashboard() {
   const [query, setQuery] = useState("");
@@ -11,6 +14,7 @@ export function AdminDashboard() {
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [tab, setTab] = useState<AdminTab>("users");
 
   function handleSearch(event: FormEvent) {
     event.preventDefault();
@@ -41,12 +45,32 @@ export function AdminDashboard() {
     <div className="admin-page">
       <div className="admin-topbar">
         <span className="admin-topbar__title">Admin</span>
+        <nav className="admin-tabs" aria-label="Admin sections">
+          {(["users", "races"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={tab === key ? "admin-tab is-active" : "admin-tab"}
+              aria-current={tab === key ? "page" : undefined}
+              onClick={() => setTab(key)}
+            >
+              {key === "users" ? "Users" : "Races"}
+            </button>
+          ))}
+        </nav>
       </div>
-      <div className="admin-layout">
+      {tab === "races" ? (
+        <div className="admin-main">
+          <AdminRaces />
+        </div>
+      ) : (
+      <div className={selectedUserId ? "admin-layout has-selection" : "admin-layout"}>
         <div className="admin-sidebar">
           <form onSubmit={handleSearch}>
             <input
               className="admin-search-input"
+              type="search"
+              aria-label="Search users"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search email or cus_..."
@@ -76,14 +100,24 @@ export function AdminDashboard() {
             <p className="admin-empty">No results.</p>
           ) : null}
         </div>
-        <div>
+        <div className="admin-detail-pane">
           {selectedUserId ? (
-            <AdminUserDetail userId={selectedUserId} />
+            <>
+              <button
+                type="button"
+                className="admin-back"
+                onClick={() => setSelectedUserId(null)}
+              >
+                ← Back to results
+              </button>
+              <AdminUserDetail userId={selectedUserId} />
+            </>
           ) : (
             <p className="admin-empty">Select a user from the search results.</p>
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

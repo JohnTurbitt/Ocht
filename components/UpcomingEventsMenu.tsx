@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
+import { useUpcomingEvents } from "@/lib/hooks/useUpcomingEvents";
 import { EventsList, countdownLabel, daysUntil, shortEventName, splitEvents } from "./EventsList";
 
 /**
@@ -12,7 +13,8 @@ export function UpcomingEventsMenu() {
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const next = splitEvents().upcoming[0];
+  const events = useUpcomingEvents();
+  const next = splitEvents(events).upcoming[0];
   const days = next ? daysUntil(next.startDate) : null;
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export function UpcomingEventsMenu() {
       </button>
       {open ? (
         <div className="events-menu__panel race-calendar" id={panelId} role="dialog" aria-label="Race calendar">
-          <EventsList />
+          <EventsList events={events} />
         </div>
       ) : null}
     </div>

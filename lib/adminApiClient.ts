@@ -73,3 +73,28 @@ export async function submitAdminOverride(
 
   return body.user;
 }
+
+export type AdminRaceListing = import("./raceListingInput").RaceListingRow;
+
+export async function listAdminRaces() {
+  const response = await fetch("/api/admin/races");
+  const body = await readAdminResponse<{ listings: AdminRaceListing[] }>(response);
+
+  return body.listings;
+}
+
+export async function createAdminRace(input: Record<string, string>) {
+  const response = await fetch("/api/admin/races", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const body = await readAdminResponse<{ listing: AdminRaceListing }>(response);
+
+  return body.listing;
+}
+
+export async function deleteAdminRace(id: string) {
+  const response = await fetch(`/api/admin/races/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await readAdminResponse<{ ok: true }>(response);
+}

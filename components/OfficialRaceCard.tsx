@@ -11,6 +11,7 @@ import {
   suggestedEventNames,
 } from "@/lib/raceEvent";
 import type { RaceFormat } from "@/lib/raceFormats";
+import { useUpcomingEvents } from "@/lib/hooks/useUpcomingEvents";
 
 // Shown above a HYROX/TRYKA report that isn't marked official yet, so an
 // athlete can mark it after the fact (including races saved before patches
@@ -26,6 +27,7 @@ type OfficialRaceCardProps = {
 
 export function OfficialRaceCard({ raceFormat, suggestedDate, onSave, onDismiss }: OfficialRaceCardProps) {
   const series = seriesForFormat(raceFormat);
+  const events = useUpcomingEvents();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<RaceEventDraft>({
     enabled: true,
@@ -92,7 +94,7 @@ export function OfficialRaceCard({ raceFormat, suggestedDate, onSave, onDismiss 
                 aria-describedby={error ? "official-race-card-error" : undefined}
               />
               <datalist id="official-race-card-events">
-                {suggestedEventNames(series).map((name) => (
+                {suggestedEventNames(series, events).map((name) => (
                   <option key={name} value={name} />
                 ))}
               </datalist>

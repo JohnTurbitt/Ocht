@@ -30,6 +30,7 @@ import {
   seriesForFormat,
   suggestedEventNames,
 } from "@/lib/raceEvent";
+import { useUpcomingEvents } from "@/lib/hooks/useUpcomingEvents";
 
 type SplitFormProps = {
   raceFormat: RaceFormat;
@@ -171,6 +172,7 @@ export function SplitForm({
 }: SplitFormProps) {
   const isCustom = raceFormat === "custom";
   const officialSeries = seriesForFormat(raceFormat);
+  const calendarEvents = useUpcomingEvents();
 
   const pickerRef = useRef<HTMLDivElement>(null);
   const pickerWrapRef = useRef<HTMLDivElement>(null);
@@ -681,7 +683,7 @@ export function SplitForm({
                       aria-describedby={fieldErrors.officialRace ? "split-err-official" : undefined}
                     />
                     <datalist id="official-race-events">
-                      {suggestedEventNames(officialSeries).map((name) => (
+                      {suggestedEventNames(officialSeries, calendarEvents).map((name) => (
                         <option key={name} value={name} />
                       ))}
                     </datalist>
