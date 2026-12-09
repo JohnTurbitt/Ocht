@@ -309,18 +309,19 @@
   }
 
   .site-footer {
-    display: grid;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding-top: 40px;
   }
 
-  .site-footer div,
-  .site-footer nav {
-    display: grid;
-    gap: 8px;
+  .site-footer__nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 24px;
   }
 
   .legal-page {
     padding-top: 36px;
+    padding-bottom: 64px;
   }
 }
 
@@ -339,7 +340,10 @@
   .training-context-input__header button,
   .field .station-name-input,
   .account-settings__switch button,
-  .preset-actions button {
+  .preset-actions button,
+  .site-footer__group a,
+  .site-footer__group button,
+  .cookie-banner .btn {
     min-height: 44px;
   }
 }

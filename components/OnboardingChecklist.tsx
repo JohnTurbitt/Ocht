@@ -6,7 +6,7 @@ import {
   persistPremiumStepSkipped,
   readPremiumStepSkipped,
 } from "@/lib/preferences";
-import { PREMIUM_BETA_NOTE, TRIAL_DAYS, showPremiumChecklistStep } from "@/lib/premium";
+import { PREMIUM_PAUSED_NOTE, TRIAL_DAYS, showPremiumChecklistStep } from "@/lib/premium";
 
 type OnboardingChecklistProps = {
   user: AuthUser;
@@ -86,7 +86,7 @@ export function OnboardingChecklist({
             title: "Turn your report into a race plan",
             detail: PREMIUM_SELF_SERVE_ENABLED
               ? `Every leak ranked, your split plan and four weeks of sessions. ${TRIAL_DAYS} days free.`
-              : PREMIUM_BETA_NOTE,
+              : PREMIUM_PAUSED_NOTE,
             complete: premiumSkipped,
             skipped: premiumSkipped,
             onUndo: undoSkipPremiumStep,

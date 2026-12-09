@@ -1256,6 +1256,14 @@ export default function Home() {
     void loadStravaProfile();
   }, [user]);
 
+  // The button hides itself once the page is back at the top, so focus moves
+  // to the start of the content instead of staying on a hidden control.
+  function scrollToTop() {
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    document.getElementById("main-content")?.focus({ preventScroll: true });
+  }
+
   useEffect(() => {
     function handleScroll() {
       const footer = document.querySelector<HTMLElement>(".site-footer");
@@ -1453,7 +1461,7 @@ export default function Home() {
           </button>
         </nav>
       </SiteHeader>
-    <main id="main-content">
+    <main id="main-content" tabIndex={-1}>
 
       {/* Wait for the session so returning athletes never see the hero flash and collapse. */}
       {!authLoading && activeTab === "new" && !(isExperiencedUser && savedReports[0]) ? (
@@ -1795,10 +1803,10 @@ export default function Home() {
       </section>
 
       <button
-        className={`scroll-top ${showScrollTop ? "scroll-top--visible" : ""}`}
+        className={`btn btn--secondary btn--cut scroll-top ${showScrollTop ? "scroll-top--visible" : ""}`}
         type="button"
         style={{ bottom: `${scrollTopBottom}px` }}
-        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        onClick={scrollToTop}
         aria-hidden={!showScrollTop}
         tabIndex={showScrollTop ? 0 : -1}
       >

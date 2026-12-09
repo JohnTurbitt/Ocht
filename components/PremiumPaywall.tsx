@@ -5,7 +5,7 @@ import Link from "next/link";
 import { DEFAULT_PATCH, readAvatarPatch, resolvePatch, type PatchConfig } from "@/lib/avatarPatch";
 import { PREMIUM_SELF_SERVE_ENABLED } from "@/lib/featureFlags";
 import { usePlanPrice } from "@/lib/hooks/usePlanPrice";
-import { PREMIUM_FEATURES, SUPPORT_EMAIL, TRIAL_DAYS } from "@/lib/premium";
+import { PREMIUM_FEATURES, PREMIUM_PAUSED_NOTE, TRIAL_DAYS } from "@/lib/premium";
 import { OchtOrbit } from "./OchtOrbit";
 import { PatchAvatar } from "./PatchAvatar";
 
@@ -108,9 +108,8 @@ export function PremiumPaywall({
             </div>
           </div>
         ) : (
-          <p className="premium-paywall__beta">
-            Premium is open to beta testers right now. Email{" "}
-            <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> for early access.
+          <p className="premium-paywall__paused">
+            {PREMIUM_PAUSED_NOTE}
           </p>
         )}
       </div>

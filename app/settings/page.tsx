@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Level, buildAnalysis, formatTime, levelLabels } from "@/lib/analysis";
 import { PREMIUM_SELF_SERVE_ENABLED } from "@/lib/featureFlags";
 import { usePlanPrice } from "@/lib/hooks/usePlanPrice";
-import { PREMIUM_FEATURES, SUPPORT_EMAIL, TRIAL_DAYS, hasPremium } from "@/lib/premium";
+import { PREMIUM_FEATURES, PREMIUM_PAUSED_NOTE, TRIAL_DAYS, hasPremium } from "@/lib/premium";
 import {
   AuthUser,
   ProfileFormInput,
@@ -669,9 +669,8 @@ export default function SettingsPage() {
                   <p className="settings-plan-card__error" role="alert">{billingError}</p>
                 ) : null}
                 {canUpgrade && !PREMIUM_SELF_SERVE_ENABLED && (
-                  <p className="settings-beta-note">
-                    Premium is open to beta testers right now. Email{" "}
-                    <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> for early access.
+                  <p className="settings-paused-note">
+                    {PREMIUM_PAUSED_NOTE}
                   </p>
                 )}
               </div>

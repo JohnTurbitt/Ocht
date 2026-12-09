@@ -10,7 +10,7 @@ export const TRIAL_DAYS = 7;
 export const SUPPORT_EMAIL = "support@ocht.app";
 
 /** Shown in place of checkout while self-serve Premium is switched off. */
-export const PREMIUM_BETA_NOTE = `Premium is open to beta testers right now. Email ${SUPPORT_EMAIL} for early access.`;
+export const PREMIUM_PAUSED_NOTE = `New Premium sign-ups are paused right now. Email ${SUPPORT_EMAIL} and we'll let you know when they reopen.`;
 
 export const FREE_FEATURES = [
   "Unlimited race reports, saved to your account",
