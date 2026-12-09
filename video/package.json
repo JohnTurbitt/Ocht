@@ -12,7 +12,10 @@
     "still:ig-vertical": "remotion still src/index.ts InstagramSneakPeekVertical out/sneak-peek-vertical-still.png",
     "still:ig-square": "remotion still src/index.ts InstagramSneakPeekSquare out/sneak-peek-square-still.png",
     "render:record": "remotion render src/index.ts RecordReveal out/ocht-record-reveal.mp4",
-    "still:record": "remotion still src/index.ts RecordReveal out/record-still.png"
+    "still:record": "remotion still src/index.ts RecordReveal out/record-still.png",
+    "render:patches-vertical": "remotion render src/index.ts PatchesTainVertical out/ocht-patches-tain-vertical.mp4",
+    "render:patches-square": "remotion render src/index.ts PatchesTainSquare out/ocht-patches-tain-square.mp4",
+    "stills:patches-carousel": "remotion still src/index.ts PatchesTainCarousel out/patches-tain-carousel-1.png --frame=0 && remotion still src/index.ts PatchesTainCarousel out/patches-tain-carousel-2.png --frame=1 && remotion still src/index.ts PatchesTainCarousel out/patches-tain-carousel-3.png --frame=2 && remotion still src/index.ts PatchesTainCarousel out/patches-tain-carousel-4.png --frame=3 && remotion still src/index.ts PatchesTainCarousel out/patches-tain-carousel-5.png --frame=4"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.0",
